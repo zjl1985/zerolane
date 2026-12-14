@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+ <defs>
+  <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+   <stop stop-color="#1e3444"/><stop offset="1" stop-color="#06111d"/>
+  </linearGradient>
+  <linearGradient id="titan" x1="0" x2="0.4" y1="0" y2="1">
+   <stop stop-color="#ffdc85"/><stop offset="1" stop-color="#f58c31"/>
+  </linearGradient>
+ </defs>
+ <rect width="252" height="252" x="2" y="2" rx="54" fill="url(#steel)" stroke="#345265" stroke-width="4"/>
+ <path fill="url(#titan)" fill-rule="evenodd" d="M76 63H225L192 93H59Z M51 194H187L210 164H84Z M41 155L83 102H111L69 155Z M98 155L140 102H168L126 155Z M155 155L197 102H225L183 155Z"/>
+</svg>

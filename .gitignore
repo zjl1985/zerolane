@@ -2,10 +2,13 @@
 .DS_Store
 .env
 .env.*
-build/
+/build/*
+!/build/.gdignore
 dist/
 *.app/
 *.pck
 *.zip
 *.p12
 *.key
+__pycache__/
+.ruff_cache/

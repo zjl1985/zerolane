@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080e14">
+<title>日蚀线 · 零号航线</title>
+<link rel="icon" href="emblem.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Flight;src:url("barlow.ttf") format("truetype");font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--orange:#ffae56;--mint:#96e4d3;--ink:#071017;--line:#2a3742;--quiet:#a5b3bf}
+body{margin:0;background:#080e14;color:#f4f5f6;font:16px/1.6 system-ui,-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif}
+button,a{color:inherit;text-decoration:none;font:inherit;border:0;padding:0;background:none;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+a:hover,button:hover{color:var(--orange)}
+[hidden]{display:none!important}
+header,main,footer{width:min(1530px,92vw);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;height:86px;border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:15px;align-items:center}
+.brand img{width:43px}
+.brand b{font:25px Flight,sans-serif;letter-spacing:.18em}
+.brand span{border-left:1px solid #45505c;padding-left:21px;margin-left:1px;letter-spacing:.11em;color:#bbc9d1}
+.version{font:17px Flight,sans-serif;display:flex;align-items:center;gap:11px;letter-spacing:.1em;color:#b4c5d0}
+.version:before{content:"";background:var(--mint);height:6px;width:6px;border-radius:50%;box-shadow:0 0 9px #72dbbc66}
+main{margin-top:clamp(24px,3.8vw,62px)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(273px,23vw,360px);gap:clamp(24px,3.5vw,62px);align-items:start}
+.viewer{display:grid;position:relative;background:#01050a;aspect-ratio:16/9;box-shadow:0 8px 55px #0005}
+.viewer>*{grid-area:1 / 1}
+.viewer video,.viewer #still{width:100%;height:100%;display:block;object-fit:contain;min-width:0;max-height:100%}
+#still{cursor:zoom-in}
+.open{align-self:center;justify-self:center;display:flex;gap:.89em;background:#061019ed;align-items:center;border:1px solid #f2f6fc88;box-shadow:0 6px 46px #010408bb;backdrop-filter:blur(6px);padding:11px 21px;font-size:16px;font-weight:600;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);position:relative}
+.open:before{content:"";display:block;border:8px solid transparent;border-left:13px solid var(--orange);width:0;height:0;margin-right:-8px}
+.gallery{display:flex;gap:12px;margin-top:17px;min-width:0}
+.gallery button{flex:1;position:relative;min-width:0;color:var(--quiet);text-align:left;font-size:14px}
+.gallery img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover;opacity:.66;border:1px solid transparent;border-bottom:3px solid transparent;margin-bottom:7px}
+.gallery [aria-pressed="true"],.gallery button:hover{color:#ffbb71}
+.gallery [aria-pressed="true"] img,.gallery button:hover img{opacity:1;border-bottom-color:var(--orange)}
+.rail{padding-top:clamp(0px,.8vw,14px)}
+.tag{display:flex;gap:12px;align-items:center;font:17px Flight,sans-serif;letter-spacing:.135em;color:var(--orange)}
+.tag:before{content:"";display:block;width:36px;height:2px;background:var(--orange)}
+h1{font-weight:700;font-size:clamp(46px,4.45vw,70px);letter-spacing:.015em;line-height:1.14;margin:18px 0 17px}
+p{font-size:15px;margin:0 0 23px;color:#b9c8d2;line-height:1.8}
+.cta,.movie{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 20px;background:var(--orange);font-weight:650;letter-spacing:.02em;color:var(--ink);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+.cta:hover{background:#ffc78d;color:#091018}
+.cta i{display:block;width:18px;height:18px;transform:skew(-32deg);border:6px solid #071017;border-width:0 6px}
+.modes{display:flex;align-items:center;justify-content:space-between;padding-top:10px;font-size:13px;color:var(--quiet)}
+.modes a{color:var(--mint)}
+.modes a:hover{text-decoration:underline}
+#movies{margin-top:24px;border-top:1px solid var(--line);padding-top:16px}
+.movie{margin:0 0 8px;background:#192630;color:#f2f5f8;font-size:15px;font-weight:500;padding:11px 16px}
+.movie time{font:18px Flight,sans-serif;letter-spacing:.03em;color:#b8cbd5}
+.movie:hover{background:#243443}
+.ctrl{border-top:1px solid var(--line);margin-top:24px;padding-top:18px;display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:7px 12px;align-items:center;color:var(--quiet);font-size:14px}
+.ctrl b{color:#e7edf1;font-size:14px;font-weight:550}
+.ctrl span:nth-child(even){text-align:right}
+#links{display:flex;flex-wrap:wrap;gap:11px 23px;align-items:center;padding:18px 0 5px}
+#links a{color:#c1d5de;font-size:14px;white-space:nowrap}
+#links a:hover{color:var(--orange)}
+#links a:before{content:"↓";color:var(--orange);font-weight:600;margin-right:7px}
+#links mark{background:transparent;color:#87a1b0;font-size:12px}
+footer{display:flex;justify-content:space-between;align-items:center;gap:15px;color:#879ca9;font-size:13px;padding:20px 0 35px;border-top:1px solid var(--line);margin-top:29px}
+footer div{display:flex;align-items:center;gap:18px}
+#alternate{display:flex;flex-wrap:wrap;gap:5px 18px;margin-top:8px;font-size:13px;color:#bdcfd8}
+#alternate a{color:var(--mint)}
+#local{border-bottom:1px solid var(--mint)}
+#save:disabled{color:var(--quiet);cursor:wait}
+.notice{margin:10px 0 0;font-size:13px;line-height:1.75;color:#8ea2b2}
+#image{max-width:100vw;max-height:100vh;width:100%;height:100%;background:#03080bf7;border:0;padding:0;overflow:hidden}
+#image img{width:100%;height:100%;object-fit:contain;cursor:zoom-out}
+#image button{position:absolute;top:17px;right:22px;text-shadow:1px 1px 3px black;font-size:35px;line-height:1}
+@media (max-width:1060px){
+ .layout{grid-template-columns:minmax(0,1fr) 254px;gap:21px}
+ header{height:72px}
+ .rail{padding-top:0}
+ .ctrl{margin-top:15px}
+ .gallery{gap:7px}
+ .gallery button{font-size:12px}
+ .modes{font-size:12px}
+ #movies{margin-top:17px}
+}
+@media(max-width:820px){
+ .layout{display:flex;flex-direction:column;gap:13px}
+ .left{display:contents}
+ .viewer{width:100%}
+ .rail{order:1;margin-top:9px}
+ #links{order:2;border-top:1px solid var(--line);width:100%}
+ .notice{order:3;margin:0}
+ #alternate{order:4;margin:0}
+ .gallery,.rail,.left{width:100%}
+ .brand span{display:none}
+ .rail{display:flex;flex-direction:column}
+ h1{font-size:41px;margin:10px 0 13px}
+ .brand b{font-size:21px}
+ .brand img{width:34px}
+ .version{font-size:14px}
+ main{margin-top:17px}
+ .ctrl{display:none}
+ #links{gap:10px 14px;padding:12px 0 0}
+ .gallery button{text-align:center}
+ .gallery{gap:6px;margin-top:0}
+ .gallery img{margin-bottom:3px}
+ .open{font-size:14px;padding:7px 14px}
+ .tag{font-size:15px}
+ p{margin-bottom:16px}
+ footer{flex-wrap:wrap;padding:16px 0 28px}
+ .modes{font-size:14px}
+ header{height:64px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><img src="emblem.svg" alt=""><b>ZEROLANE</b><span>零号航线</span></div>
+ <div class="version">FLIGHT BUILD　0.3.0</div>
+</header>
+<main>
+ <div class="layout">
+ <section class="left" aria-label="游戏实录与截图">
+  <div class="viewer">
+   <img id="still" src="escort-0078.jpg" alt="雨燕号在地球上空拦截来袭无人机">
+   <video id="screen" preload="none" playsinline controls hidden></video>
+   <button class="open" id="play" hidden>播放实机片段</button>
+  </div>
+  <div class="gallery" id="gallery"></div>
+  <div id="links" aria-label="下载"></div>
+  <p class="notice" id="fine"></p>
+  <div id="alternate" hidden>
+   <button id="save" type="button">无法下载？在浏览器中准备小体积视频</button>
+   <a id="local" hidden>保存 MP4</a>
+   <a id="inline" target="_blank" rel="noopener">单独打开视频 ↗</a>
+  </div>
+ </section>
+ <aside class="rail">
+  <div class="tag">01　 /　 ECLIPSE LINE</div>
+  <h1>日蚀线</h1>
+  <p>穿过近地轨道碎石带，突破无人机封锁，护送货船鹗号抵达远岬站。</p>
+  <a class="cta" href="play/index.html">开始试玩<i></i></a>
+  <div class="modes"><span>首次加载约 <b id="volume">40 MB</b></span><a href="play/index.html?lite=1">流畅模式 ↗</a></div>
+  <div id="movies" hidden>
+    <button class="movie" data-movie="trailer">播放实机片段<time>00:18</time></button>
+    <button class="movie" data-movie="full">完整通关录像<time>01:33</time></button>
+  </div>
+  <div class="ctrl">
+   <b>开始护航</b><span>E</span><b>侧移与升降</b><span>W A S D</span><b>瞄准射击</b><span>按住左键</span>
+   <b>辅助锁定射击</b><span>空格</span><b>保护编队</b><span>E / 右键</span><b>飞行手册</b><span>船坞内按 H</span>
+  </div>
+ </aside>
+ </div>
+</main>
+<footer>
+ <span>Godot 4.7.2　·　浏览器存档保存在本机，手机建议横屏。</span>
+ <div><a href="credits.txt">素材与许可</a><a href="https://github.com/zjl1985/zerolane/tree/prototype/shipyard" target="_blank" rel="noopener">GitHub ↗</a></div>
+</footer>
+<dialog id="image"><img id="zoom" alt=""><button aria-label="关闭">×</button></dialog>
+<script>
+const info=/*BUILD_META*/{};
+const $=id=>document.getElementById(id);
+const list=[['escort-0078','拦截'],['dock','船坞'],['market','夜隼号'],['escort-0253','碎石带'],['escort-0665','守望者'],['escort-0824','进港']];
+const photos=$('gallery'), player=$('screen'), still=$('still');
+const thumbs=[];
+function select(index){
+ if(!player.hidden) player.pause();
+ player.hidden=true;
+ still.hidden=false;
+ still.src=list[index][0]+'.jpg';
+ still.alt=list[index][1]+' · 游戏实机截图';
+ $('play').hidden=!(info.trailer && index===0);
+ thumbs.forEach((el,n)=>el.setAttribute('aria-pressed',String(index===n)));
+}
+function movie(key){
+ const file=key==='trailer' && info.small && matchMedia('(max-width:620px)').matches ? info.small : info[key];
+ if(!file) return;
+ $('play').hidden=still.hidden=true;
+ player.hidden=false;
+ player.poster='escort-0078.jpg';
+ player.src=file.src;
+ player.play().catch(()=>{if(player.error) $('fine').textContent='当前浏览器无法播放，可下载下方 MP4 或视频 ZIP。'});
+ thumbs.forEach(el=>el.setAttribute('aria-pressed','false'));
+ if(matchMedia('(max-width:820px)').matches) player.scrollIntoView({block:'center'});
+}
+for(const [key,name] of list){
+ const tile=document.createElement('button');
+ tile.innerHTML='<img alt="" src="'+key+'.jpg">'+name;
+ const i=thumbs.length;
+ tile.onclick=()=>select(i);
+ photos.appendChild(tile);
+ thumbs.push(tile);
+}
+$('volume').textContent=(info.volume||40)+' MB';
+$('play').onclick=()=>movie('trailer');
+if(info.trailer) $('movies').hidden=false;
+document.querySelectorAll('[data-movie]').forEach(b=>{
+ b.hidden=!info[b.dataset.movie];
+ b.onclick=()=>movie(b.dataset.movie);
+ const film=info[b.dataset.movie];
+ if(film && film.duration)b.querySelector('time').textContent=film.duration;
+});
+for (const item of info.links||[]) {
+ const button=document.createElement('a');
+ button.href='download/'+item.src;
+ button.download=item.src;
+ button.innerHTML=item.name+' <mark>'+item.size+' MB</mark>';
+ $('links').appendChild(button);
+}
+$('fine').textContent=info.note||'点击截图可放大。';
+if(info.small){
+ $('alternate').hidden=false;
+ $('inline').href=info.small.src;
+ $('save').onclick=async()=>{
+  const button=$('save');
+  button.disabled=true;
+  button.textContent='正在准备…';
+  try{
+   const response=await fetch(info.small.src);
+   if(!response.ok)throw new Error('video unavailable');
+   const file=await response.blob();
+   if(!file.type.startsWith('video/')||!file.size)throw new Error('incomplete video');
+   $('local').href=URL.createObjectURL(file);
+   $('local').download=info.small.src;
+   $('local').textContent='保存 MP4　'+info.small.size+' MB';
+   button.hidden=true;
+   $('local').hidden=false;
+   $('local').focus();
+  }catch{
+   button.textContent='准备失败，点击重试';
+   button.disabled=false;
+  }
+ };
+}
+select(0);
+still.onclick=()=>{$('zoom').src=still.src; $('zoom').alt=still.alt; $('image').showModal()};
+$('image').onclick=()=>$('image').close();
+</script>
+</body>
+</html>

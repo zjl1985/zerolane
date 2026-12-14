@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>零号航线 · ZEROLANE</title>
+$GODOT_HEAD_INCLUDE
+<link rel="icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='64' height='64' fill='%2309141b'/%3E%3Cpath fill='%23faac53' d='M14 14h44l-8 8H9zM9 42h44l-7 8H4zm-2-4 12-12h9L16 38zm14 0 12-12h9L30 38zm14 0 12-12h9L44 38z'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+body,html,#canvas,#status{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden;background:#040a0f}
+body{color:#edf3f5;font:16px system-ui,sans-serif;overscroll-behavior:none}
+/* Match the design viewport, then let the compositor scale the finished frame once.
+   Godot maps input from this element's bounding rectangle. */
+#canvas{display:block;outline:0;touch-action:none;margin:auto;
+ width:min(100vw,177.77778vh);height:min(100vh,56.25vw);
+ width:min(100vw,177.77778dvh);height:min(100dvh,56.25vw)}
+#status{display:flex;align-items:center;justify-content:center;flex-direction:column;
+background:radial-gradient(ellipse at bottom,#12384e 0,#08141f 47%,#040a10 78%)}
+h1{font-weight:600;font-size:clamp(24px,4.5vw,56px);letter-spacing:.21em;margin:14px 0 23px}
+i{background:#ffac53;transform:skew(-32deg);height:30px;width:48px;display:block;
+clip-path:polygon(0 0,100% 0,100% 20%,0 20%,0 40%,23% 40%,23% 67%,38% 67%,38% 40%,61% 40%,61% 67%,77% 67%,77% 40%,100% 40%,100% 67%,0 67%,0 80%,100% 80%,100% 100%,0 100%)}
+.track{height:3px;width:min(430px,72vw);background:#395064;margin:0 0 16px}
+#bar{height:100%;background:#ffad52;width:0;transition:width .14s}
+#msg{letter-spacing:.05em;font-size:14px;color:#c3ced5;text-align:center;max-width:84vw;line-height:1.78}
+#turn{display:none;position:absolute;bottom:10vh;left:0;right:0;color:#fcb467;text-align:center;font-size:14px;pointer-events:none}
+#retry{border:none;padding:13px 28px;background:#ffac53;color:#060d13;font-size:15px;font-weight:bold;margin-top:16px}
+@media(orientation:portrait){#turn{display:block}}
+</style>
+</head>
+<body>
+<canvas id="canvas" width="1440" height="810" tabindex="0" aria-label="零号航线游戏画面">请使用支持 WebGL 2 的浏览器。</canvas>
+<div id="status" role="status" aria-live="polite">
+<i></i><h1>ZEROLANE</h1>
+<div class="track"><div id="bar"></div></div>
+<div id="msg">正在连接轨道船坞…</div>
+<button id="retry" hidden onclick="location.reload()">重新加载</button>
+</div>
+<div id="turn">请横屏体验</div>
+<script src="$GODOT_URL"></script>
+<script>
+const config = $GODOT_CONFIG;
+const overlay = document.getElementById('status');
+const message = document.getElementById('msg');
+const canvas = document.getElementById('canvas');
+const bar = document.getElementById('bar');
+const params = new URLSearchParams(location.search);
+if (params.get('lite') === '1') config.args = ['--','--economy'];
+canvas.addEventListener('contextmenu', event => event.preventDefault());
+window.addEventListener('keydown', event => {
+ if (event.code==='Space'||event.code==='Tab'||event.code.startsWith('Arrow')) event.preventDefault();
+});
+function fail(error){
+ console.error(error);
+ document.getElementById('retry').hidden=false;
+ message.textContent='未能打开游戏。请检查浏览器的 WebGL 2 支持和网络连接。';
+}
+if (typeof Engine === 'undefined') fail(new Error('engine unavailable'));
+else {
+ const engine = new Engine(config);
+ const unsupported = Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED});
+ if(unsupported.length) fail(new Error(unsupported.join(', ')));
+ else engine.startGame({
+  canvas,
+  onProgress(loaded,total){
+   if(total<=0)return;
+   const progress=Math.min(100,Math.round(loaded*100/total));
+   bar.style.width=progress+'%';
+   message.textContent=progress===100?'正在准备船坞和航道…':'正在加载航行数据　'+progress+'%';
+  }
+ }).then(()=>{overlay.remove();canvas.focus()}).catch(fail);
+}
+</script>
+</body>
+</html>
