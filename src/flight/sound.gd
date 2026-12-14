@@ -2,7 +2,7 @@ extends AudioStreamPlayer
 
 # A one-second loop of low turbine harmonics and filtered exhaust.
 func _ready() -> void:
-	if DisplayServer.get_name()=="headless": return
+	if DisplayServer.get_name()=="headless" or "--shots" in OS.get_cmdline_user_args(): return
 	var wav := AudioStreamWAV.new()
 	wav.format=AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate=24000

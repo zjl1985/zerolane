@@ -5,6 +5,7 @@ func _initialize() -> void:
 
 func run_trial() -> void:
 	var dock := preload("res://src/view/dock.gd").new()
+	dock.ledger.path="user://isolated-%s.json"%Time.get_ticks_usec()
 	root.add_child(dock)
 	await process_frame
 	for i in 8:

@@ -5,6 +5,7 @@ func _initialize() -> void:
 
 func check_dock() -> void:
 	var dock := preload("res://src/view/dock.gd").new()
+	dock.ledger.path="user://isolated-%s.json"%Time.get_ticks_usec()
 	root.add_child(dock)
 	var seen := {}
 	var click := InputEventMouseButton.new()
