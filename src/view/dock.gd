@@ -1,15 +1,15 @@
 extends Node3D
 
 const Ship = preload("res://src/view/ship.gd")
-const CYAN = Color("69ebed")
-const MUTED = Color("9bacbf")
+const BRASS = Color("e4b47d")
+const MUTED = Color("bdbbb5")
 const GOLD = Color("ff9351")
 var ship := Ship.new()
 var hud := Control.new()
 var font := SystemFont.new()
 var config := [true,true,true]
 var camera := Camera3D.new()
-var pitch := .43
+var pitch := .295
 
 func _ready() -> void:
 	font.font_names = PackedStringArray(["Noto Sans CJK SC","PingFang SC","Microsoft YaHei","sans-serif"])
@@ -19,35 +19,45 @@ func _ready() -> void:
 	bg.mesh = quad
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/view/orbit.gdshader")
+	m.set_shader_parameter("hangar",preload("res://src/view/hangar.png"))
 	bg.material_override = m
 	camera.add_child(bg)
 	bg.position.z = -50
 	var env := Environment.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(.56,.71,.96)
-	env.ambient_light_energy = .56
+	env.ambient_light_color = Color(.83,.85,.93)
+	env.ambient_light_energy = .47
 	camera.environment = env
 	add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 10.4
-	camera.h_offset = 2.65
+	camera.size = 10.16
+
 	add_child(ship)
 	var sun := DirectionalLight3D.new()
 	add_child(sun)
-	sun.rotation_degrees = Vector3(-49,-32,0)
-	sun.light_energy = 1.12
+	sun.rotation_degrees = Vector3(-37,-74,0)
+	sun.light_energy = 1.19
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=32
+	sun.shadow_bias=.045
+	sun.light_color=Color("fff0df")
 	add_child(hud)
 	hud.draw.connect(draw_hud)
 	refresh()
 	aim()
 	if "--capture" in OS.get_cmdline_user_args():
-		for mode in ["heavy","light","rear"]:
+		for mode in ["heavy","light","rear","studio"]:
 			if mode=="light":
 				config=[false,false,false]
 			if mode=="rear":
 				config=[true,true,true]
 				ship.rotation.y=2.85
 				pitch=.19
+			if mode=="studio":
+				hud.visible=false
+				ship.rotation.y=0
+				pitch=.31
+				camera.size=7.65
 			refresh()
 			aim()
 			await RenderingServer.frame_post_draw
@@ -56,7 +66,8 @@ func _ready() -> void:
 		get_tree().quit()
 
 func aim() -> void:
-	camera.position = Vector3(.79*cos(pitch),sin(pitch),.61*cos(pitch))*19
+	camera.h_offset = camera.size*.283 if hud.visible else 0.0
+	camera.position = Vector3(.757*cos(pitch),sin(pitch),.653*cos(pitch))*19
 	camera.look_at(Vector3.ZERO)
 
 func refresh() -> void:
@@ -64,12 +75,15 @@ func refresh() -> void:
 	hud.queue_redraw()
 
 func _input(event:InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_SPACE:
+		hud.visible=not hud.visible
+		aim()
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		ship.rotation.y += event.relative.x*.009
-		pitch=clampf(pitch+event.relative.y*.006,-.55,1.24)
+		pitch=clampf(pitch+event.relative.y*.006,.13,.84)
 		aim()
 	if event is InputEventMouseButton and event.pressed:
-		if event.button_index==MOUSE_BUTTON_LEFT:
+		if hud.visible and event.button_index==MOUSE_BUTTON_LEFT:
 			for i in 3:
 				if Rect2(1040,207+i*95,338,80).has_point(event.position):
 					config[i]=not config[i]
@@ -77,12 +91,13 @@ func _input(event:InputEvent) -> void:
 			if Rect2(1040,673,338,57).has_point(event.position):
 				config=[true,true,true]
 				ship.rotation.y=0
-				pitch=.43
-				camera.size=10.4
+				pitch= .295
+				camera.size=10.16
 				aim()
 				refresh()
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			camera.size=clampf(camera.size+(-.5 if event.button_index==MOUSE_BUTTON_WHEEL_UP else .5),7,13)
+			aim()
 
 func label(x:float,y:float,s:String,sz:int=16,c:Color=Color.WHITE) -> void:
 	hud.draw_string(font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,c)
@@ -93,34 +108,34 @@ func rect(x:float,y:float,w:float,h:float,c:Color) -> void:
 func draw_hud() -> void:
 	for i in 3:
 		var x := 46+i*11
-		hud.draw_line(Vector2(x,55),Vector2(x+14,31),CYAN,6,true)
+		hud.draw_line(Vector2(x,55),Vector2(x+14,31),BRASS,6,true)
 	label(100,52,"Z E R O L A N E",20)
 	label(306,51,"/     零号航线     /     轨道船坞",16,MUTED)
-	label(1209,51,"●   已停泊     BAY  07",16,CYAN)
-	rect(44,81,1352,1,Color("394e62"))
-	label(48,128,"ZL–01    /    MODULAR COURIER",15,CYAN)
+	label(1209,51,"●   已停泊     BAY  07",16,BRASS)
+	rect(44,81,1352,1,Color("81756a"))
+	label(48,128,"ZL–01    /    MODULAR COURIER",15,BRASS)
 	label(44,189,"雨燕号",48)
 	label(48,223,"轻型运输舰    ·    固定核心船体",16)
-	label(50,713,"01    /    船体预览",18,CYAN)
-	label(50,755,"拖动旋转      /      滚轮缩放",16,MUTED)
-	rect(1016,114,382,646,Color("091522ef"))
-	rect(1016,114,65,3,CYAN)
+	label(50,713,"01    /    船体预览",18,BRASS)
+	label(50,755,"拖动旋转      /      滚轮缩放      /      空格隐藏界面",16,MUTED)
+	rect(1016,114,382,646,Color("101319e6"))
+	rect(1016,114,65,3,BRASS)
 	label(1041,171,"模块装配",26)
 	label(1270,168,"点击切换",15,MUTED)
 	for i in 3:
 		var y := 207+i*95
-		rect(1040,y,334,80,Color("182b3c"))
-		rect(1040,y,3,80,CYAN if config[i] else MUTED)
+		rect(1040,y,334,80,Color("25282bdf"))
+		rect(1040,y,3,80,BRASS if config[i] else MUTED)
 		label(1062,y+28,["机翼   /   WING","引擎   /   DRIVE","货舱   /   CARGO"][i],13,MUTED)
 		label(1062,y+61,["远航后掠翼","双联增压引擎","外挂货舱 × 6"][i] if config[i] else ["短翼","标准引擎","内置货舱"][i],20)
-		label(1310,y+50,"‹    ›",23,CYAN)
+		label(1310,y+50,"‹    ›",23,BRASS)
 	label(1040,535,"预计性能",16,GOLD)
 	var stats := [8+24*int(config[2]),220+90*int(config[1])-70*int(config[2]),68+22*int(config[0])-26*int(config[2])]
 	for i in 3:
 		var y := 571+i*35
 		label(1040,y,["载货量","巡航速度","机动性"][i],15,MUTED)
-		rect(1128,y-9,143,5,Color("283d50"))
-		rect(1128,y-9,143.0*stats[i]/[40,320,100][i],5,CYAN)
+		rect(1128,y-9,143,5,Color("474544"))
+		rect(1128,y-9,143.0*stats[i]/[40,320,100][i],5,BRASS)
 		label(1290,y,str(stats[i])+[" t"," m/s"," %"][i],15)
-	rect(1040,673,334,57,CYAN)
+	rect(1040,673,334,57,BRASS)
 	label(1152,708,"恢复初始配置",18,Color("091721"))

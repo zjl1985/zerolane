@@ -24,7 +24,9 @@
 
 ## 船坞预览
 
-使用 Godot 4.7.2，在仓库根目录运行 `godot --path .`。拖动旋转，滚轮缩放，点击右侧模块切换装配。性能数字为设计示例。模型和背景由项目代码生成。
+使用 Godot 4.7.2，首次使用先在仓库根目录执行 `godot --headless --import`，再运行 `godot --path .`。拖动旋转，滚轮缩放，点击右侧模块切换装配。性能数字为设计示例。空格键切换纯预览。飞船由项目代码实时生成，机库采用静态背景。
+
+素材记录：`src/view/hangar.png` 由 OpenAI 图像生成工具为本项目生成，按 OpenAI 输出内容条款使用，无第三方素材。
 
 - 组合与重置检查：`godot --headless --script tests/dock.gd`
 - Linux 图形环境截图：`mkdir -p build && ZEROLANE_CAPTURE_DIR="$PWD/build" godot --path . -- --capture`
