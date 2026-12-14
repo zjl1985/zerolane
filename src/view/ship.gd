@@ -114,7 +114,7 @@ func gear(x:float,z:float) -> void:
 	box(IRON,x,-.71,z,.53,.26,.52)
 	box(ASH,x,-.84,z+.23,.39,.43,.056).rotation.x=.38
 
-func build(wide:bool,boost:bool,cargo:bool) -> void:
+func build(wide:bool,boost:bool,cargo:bool,flying:bool=false) -> void:
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -131,10 +131,10 @@ func build(wide:bool,boost:bool,cargo:bool) -> void:
 		var t:float=(z-2.46)/1.35
 		shell(IRON,0,[[z,.69-.23*t,.61-.32*t,.36-.295*t],[z+.046,.69-.23*t,.60-.32*t,.35-.295*t]])
 	box(IRON,0,.64,3.14,.047,.047,1.46).rotation.x=.427
-	gear(0,3.02)
+	if not flying: gear(0,3.02)
 	for side in [-1,1]:
 		var a := float(side)
-		gear(a*1.54,-2.18)
+		if not flying: gear(a*1.54,-2.18)
 		shell(BONE,a*.96,[[-3.5,.29,.19,.34],[-1.7,.64,.27,.5],[.72,.55,.27,.41],[2.28,.127,.18,.208]],-.56*a)
 		box(IRON,a*1.18,.783,-1.54,.33,.039,.76)
 		for i in 7:
@@ -163,6 +163,7 @@ func build(wide:bool,boost:bool,cargo:bool) -> void:
 		serial.rotation.y=side*(PI/2-.166)
 		serial.position=Vector3(side*.976,-.031,2.61)
 		add_child(serial)
+	if flying: return
 	var shadow := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size=Vector2(13,14)

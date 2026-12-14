@@ -11,6 +11,11 @@ var config := [true,true,true]
 var camera := Camera3D.new()
 var pitch := .295
 
+var flight:Node3D
+var demo := false
+var ticks := 0
+var hum := preload("res://src/flight/sound.gd").new()
+
 func _ready() -> void:
 	font.font_names = PackedStringArray(["Noto Sans CJK SC","PingFang SC","Microsoft YaHei","sans-serif"])
 	var bg := MeshInstance3D.new()
@@ -43,6 +48,12 @@ func _ready() -> void:
 	sun.light_color=Color("fff0df")
 	add_child(hud)
 	hud.draw.connect(draw_hud)
+	add_child(hum)
+	hum.pitch_scale=.72
+	demo="--demo" in OS.get_cmdline_user_args()
+	if demo:
+		config=[false,true,false]
+		ship.rotation.y=-.67
 	refresh()
 	aim()
 	if "--capture" in OS.get_cmdline_user_args():
@@ -74,7 +85,49 @@ func refresh() -> void:
 	ship.build(config[0],config[1],config[2])
 	hud.queue_redraw()
 
+func launch() -> void:
+	ship.hide()
+	hud.hide()
+	hum.stop()
+	flight=preload("res://src/flight/flight.gd").new()
+	add_child(flight)
+	flight.start(config,font,demo)
+
+func toggle(i:int) -> void:
+	config[i]=not config[i]
+	refresh()
+
+func _physics_process(dt:float) -> void:
+	if not demo: return
+	ticks+=1
+	if ticks<240:
+		ship.rotation.y+=dt*.295
+		pitch=.28+.09*sin(ticks*PI/240)
+	if ticks==63: toggle(0)
+	if ticks==132: toggle(2)
+	if ticks==240: launch()
+	if ticks==1080:
+		get_tree().quit()
+
 func _input(event:InputEvent) -> void:
+	if demo: return
+	if flight:
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_R]:
+			remove_child(flight)
+			flight.queue_free()
+			flight=null
+			camera.make_current()
+			if event.keycode==KEY_R:
+				launch()
+			else:
+				ship.show()
+				hud.show()
+				if hum.stream: hum.play()
+				aim()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ENTER:
+		launch()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_SPACE:
 		hud.visible=not hud.visible
 		aim()
@@ -86,8 +139,7 @@ func _input(event:InputEvent) -> void:
 		if hud.visible and event.button_index==MOUSE_BUTTON_LEFT:
 			for i in 3:
 				if Rect2(1040,207+i*95,338,80).has_point(event.position):
-					config[i]=not config[i]
-					refresh()
+					toggle(i)
 			if Rect2(1040,673,338,57).has_point(event.position):
 				config=[true,true,true]
 				ship.rotation.y=0
@@ -116,7 +168,7 @@ func draw_hud() -> void:
 	label(48,128,"ZL–01    /    MODULAR COURIER",15,BRASS)
 	label(44,189,"雨燕号",48)
 	label(48,223,"轻型运输舰    ·    固定核心船体",16)
-	label(50,713,"01    /    船体预览",18,BRASS)
+	label(50,713,"ENTER    /    离港试飞",20,BRASS)
 	label(50,755,"拖动旋转      /      滚轮缩放      /      空格隐藏界面",16,MUTED)
 	rect(1016,114,382,646,Color("101319e6"))
 	rect(1016,114,65,3,BRASS)

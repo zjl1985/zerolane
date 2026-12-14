@@ -2,7 +2,7 @@
 
 一款正在规划的原创单机太空游戏。你驾驶自己的飞船，在空间站之间运货、探索，在变化的市场里寻找下一条赚钱的航线。
 
-**当前进度**　已有可交互的船坞原型，尚未接入飞行和交易。首发目标为 macOS，优先照顾低配置电脑，支持离线游玩。
+**当前进度**　已接通船坞改装和三道航标的单程试飞。交易、碰撞和手动泊入尚未实现。首发目标为 macOS，优先照顾低配置电脑，支持离线游玩。
 
 ## 第一个可玩场景
 
@@ -30,3 +30,24 @@
 
 - 组合与重置检查：`godot --headless --script tests/dock.gd`
 - Linux 图形环境截图：`mkdir -p build && ZEROLANE_CAPTURE_DIR="$PWD/build" godot --path . -- --capture`
+
+## 07 号航道试飞
+
+在船坞按 Enter 离港。W 加速，S 减速，空格刹车。鼠标或 A、D 控制转向，上下方向键控制俯仰。按 R 重新起飞，Esc 直接回船坞并保留装配。依次飞过三道橙色航标即可完成计时。小行星和空间站仅作视觉参照。
+
+自动试飞和手动驾驶共用 60 Hz 飞行逻辑。前 4 秒换翼、挂货舱，其后 14 秒自动飞行。机翼、引擎和货舱影响转向率或速度上限。音效由程序合成。星空、行星、航标、空间站和小行星均由项目代码生成。
+
+在完成资源导入后，从仓库根目录运行：
+
+```sh
+godot --headless --script tests/dock.gd
+godot --headless --script tests/flight.gd
+godot --headless --script tests/launch.gd
+godot --headless --fixed-fps 30 -- --demo
+# 以下两条需要图形环境
+godot --path . -- --demo
+mkdir -p build
+godot --write-movie "$PWD/build/flight.avi" --fixed-fps 30 -- --demo
+```
+
+Godot 4.7.2、云端 Linux、Compatibility 渲染器验证。录制使用固定帧率，实际性能和 Mac 操作手感待测。
