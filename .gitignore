@@ -1,0 +1,11 @@
+.godot/
+.DS_Store
+.env
+.env.*
+build/
+dist/
+*.app/
+*.pck
+*.zip
+*.p12
+*.key
