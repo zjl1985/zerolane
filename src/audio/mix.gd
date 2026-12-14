@@ -81,7 +81,15 @@ func cues(run: Escort, comms: int) -> void:
 		match e.kind:
 			Escort.Cue.FIRE:
 				if e.value == 0:
-					play("arc", -16.1, 1. + .033 * sin(run.fired * 13.))
+					match run.rack.selected:
+						Escort.Arsenal.Slot.PRISM:
+							play("arc", -16., 1.55)
+							play("shield", -23., 1.86)
+						Escort.Arsenal.Slot.NOVA:
+							play("arc", -11., .58)
+							play("hatch", -15., .72)
+						_:
+							play("arc", -16.1, 1. + .033 * sin(run.fired * 13.))
 				else:
 					play("inbound", -12., .67 if e.value < 0 else 1.)
 			Escort.Cue.HIT:
@@ -89,6 +97,9 @@ func cues(run: Escort, comms: int) -> void:
 			Escort.Cue.CRUSH:
 				play("damage", -6.6, .78 if e.value < 0 else 1.)
 			Escort.Cue.BLAST:
+				if e.value == 0:
+					play("boom", -14., 1.5)
+					continue
 				play("boom", -4.2 if e.value > 1 else -8., .71 if e.value > 1 else 1.)
 			Escort.Cue.HEAT:
 				play("alarm", -12.4, .75)
@@ -101,7 +112,7 @@ func cues(run: Escort, comms: int) -> void:
 			Escort.Cue.EXIT:
 				play("safe", -6.)
 	for shot in run.pulses:
-		if shot.hostile and shot.ttl < 1.05 and cooldown <= 0. and run.guard <= 0.:
+		if shot.hostile and run.imminent(shot) and cooldown <= 0. and run.guard <= 0.:
 			play("alarm", -16.8)
 			cooldown = 2.3
 			break

@@ -17,6 +17,8 @@ func _init() -> void:
 	sky.set_shader_parameter("continents", EARTH)
 	sky.set_shader_parameter("cities", preload("res://art/sky/night.jpg"))
 	sky.set_shader_parameter("cirrus", CLOUDS)
+	sky.set_shader_parameter("lunar_albedo", preload("res://art/sky/lroc_color_2k.jpg"))
+	sky.set_shader_parameter("lunar_relief", preload("res://art/sky/ldem_3_8bit.jpg"))
 	sky.set_shader_parameter("sunlight", LIGHT.normalized())
 	material_override = sky
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

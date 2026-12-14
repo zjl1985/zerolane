@@ -3,7 +3,8 @@ extends "res://src/ui/instruments.gd"
 const Fleet = preload("res://src/sim/fleet.gd")
 const Escort = preload("res://src/sim/escort.gd")
 const Ledger = preload("res://src/sim/ledger.gd")
-enum Page { CONTRACT, CARGO, FLIGHT, SHIPS }
+const ARMORY := Rect2(45, 301, 193, 55)
+enum Page { SECTOR, CONTRACT, CARGO, FLIGHT, SHIPS }
 const RESET := Rect2(1040, 687, 333, 54)
 const UPGRADE := Rect2(1041, 601, 333, 62)
 const ACTION := Rect2(678, 672, 299, 65)
@@ -14,7 +15,7 @@ const AUDIO := Rect2(1346, 24, 48, 43)
 const DETAIL := Rect2(1288, 24, 48, 43)
 var bay
 var book: Ledger
-var tab := Page.CONTRACT
+var tab := Page.SECTOR
 var hover := -1
 var clock := 0.
 var flash := 0.
@@ -26,7 +27,7 @@ func module(i: int) -> Rect2:
 
 
 func section(i: int) -> Rect2:
-	return Rect2(42 + 242 * i, 572, 236, 54)
+	return Rect2(42 + 193 * i, 572, 189, 54)
 
 
 func heading() -> void:
@@ -76,8 +77,15 @@ func craft() -> void:
 	if tab == Page.SHIPS:
 		plate(46, 260, 118, 33, DEEP, 9., GRID)
 		text(105, 283, "换舰预览" if book.purchased else "购舰预览", 16, ORANGE, .5)
+	elif tab == Page.SECTOR and book.patrols > 0:
+		text(49, 278, "击坠  %d  架    /    最高  %d CR" % [book.takedowns, book.best_sector], 16, PALE, 0., true)
 	elif book.escorts > 0:
 		text(49, 278, "护航  %d  次    /    最高  %d CR" % [book.escorts, book.best], 16, PALE, 0., true)
+	var tint: Color = Ledger.Arsenal.COLORS[book.weapon]
+	plate(45, 301, 193, 55, STEEL if ARMORY.has_point(pointer) else DEEP, 10., ink(tint, .58))
+	keycap(59, 316, "K", 28, tint)
+	title(101, 336, "武器工坊", 18, SNOW)
+	data(220, 336, "LV %d" % book.ranks[book.weapon], 17, tint, 1.)
 	plate(955, 102, 48, 43, STEEL if SIGHT.has_point(pointer) else DEEP, 8., GRID)
 	frame(Vector2(979, 123), Vector2(11, 8), 6., PALE, 1.6)
 	draw_circle(Vector2(979, 123), 2., PALE)
@@ -160,7 +168,7 @@ func modules() -> void:
 
 func jobs() -> void:
 	var active := book.order >= 0
-	for i in 4:
+	for i in Page.size():
 		var r := section(i)
 		var selected := i == tab
 		var color := ORANGE if selected else PALE
@@ -168,17 +176,38 @@ func jobs() -> void:
 		var bg := Color("1d2e3af2") if not selected and r.has_point(pointer) else Color("07101af0")
 		if selected:
 			bg = Color("352816f5")
-		plate(x, 572, 236, 54, bg, 8., GRID)
+		plate(x, 572, 189, 54, bg, 8., GRID)
 		if selected:
-			bar(x, 572, 236, 3, ORANGE)
-		symbol(["defend", "crate", "cross", "ship"][i], x + 49, 600, .819, color)
-		title(x + 78, 607, ["护航任务", "货运合约", "自由试飞", "飞船交易"][i], 18, color)
-		if i == 1 and active:
-			draw_circle(Vector2(x + 192, 600), 4., MINT)
+			bar(x, 572, 189, 3, ORANGE)
+		symbol(["cross", "defend", "crate", "wing", "ship"][i], x + 34, 600, .819, color)
+		title(x + 61, 607, ["自由巡航", "护航任务", "货运合约", "航标试飞", "飞船交易"][i], 18, color)
+		if i == Page.CARGO and active:
+			draw_circle(Vector2(x + 164, 600), 4., MINT)
 	plate(42, 635, 961, 130, Color("060e16f4"), 21., GRID)
 	var x := 68.
 	var destination: String = book.PORTS[1 - book.port]
 	match tab:
+		Page.SECTOR:
+			data(x, 666, "03    /    O P E N    S E C T O R", 17, MINT)
+			title(x - 2, 707, "近地星域", 28)
+			text(x + 154, 704, "自由飞行    ·    悬赏    ·    打捞", 17)
+			var label := "打开星图选择航点，回到任一港口结算。"
+			if active:
+				label = (
+					"运往%s    /    %s   ·   净赚 %d CR"
+					% [destination, book.GOODS[book.port][book.order], book.profit(book.order)]
+				)
+			text(x, 741, label, 16, MINT if active else PALE)
+			title(
+				636,
+				700,
+				Ledger.Arsenal.TITLES[book.weapon] + "   Lv.%d" % book.ranks[book.weapon],
+				18,
+				Ledger.Arsenal.COLORS[book.weapon],
+				1.
+			)
+			text(636, 739, "出港武器", 15, PALE, 1.)
+			action(ACTION, "进入星域" if not active else "自由送货", "F", true)
 		Page.CONTRACT:
 			data(x, 666, "01    /    E C L I P S E    L I N E", 17, ORANGE)
 			title(x - 2, 707, "日蚀线", 29)
@@ -193,7 +222,7 @@ func jobs() -> void:
 			text(x, 673, book.PORTS[source] + "     →     " + destination, 16, MINT)
 			title(x, 712, "%s    %d t" % [book.GOODS[source][i], book.LOADS[i]], 22)
 			text(x + 222, 710, "货款  %d CR        净赚  %d CR" % [book.price(i), book.profit(i)], 17, ORANGE)
-			text(x, 743, "已装船    /    点击运单或按 T 取消并退款" if active else "点击或按 Tab 切换货物", 15, PALE)
+			text(x, 743, "按 F 自由送货    /    点击运单或按 T 退款" if active else "点击或按 Tab 切换货物", 15, PALE)
 			action(ACTION, "装货出港" if active else "接单装货", "ENTER" if active else "T", true)
 		Page.FLIGHT:
 			data(x, 668, "07    /    F L I G H T    T E S T", 16, MINT)

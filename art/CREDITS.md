@@ -6,13 +6,14 @@
 
 配乐《日蚀线》《港湾》、引擎和交互音效由 `tools/score.py` 与 `src/flight/sound.gd` 用振荡器、滤波器和噪声合成，无外部录音采样。
 
-## 地球
+## 地球与月球
 
 | 文件 | 来源 |
 | --- | --- |
 | `sky/august.jpg` | [NASA Earth Observatory, Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/)，2004 年 8 月，含地形及水深数据。NASA / Reto Stöckli、Robert Simmon。[源图](https://assets.science.nasa.gov/dynamicimage/assets/science/esd/eo/images/bmng/bmng-topography-bathymetry/august/world.topo.bathy.200408.3x5400x2700.jpg?w=5400&h=2700&fit=clip) |
 | `sky/night.jpg` | [NASA Earth Observatory, Black Marble 2016](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg)，Suomi NPP / VIIRS 夜光观测。 |
 | `sky/weather.jpg` | NASA EOSDIS [Global Imagery Browse Services (GIBS)](https://www.earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs) 通过 NASA LANCE 提供的 NOAA-20 VIIRS 真彩色反射率观测，2024-09-18。[WMS 原始请求](https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=VIIRS_NOAA20_CorrectedReflectance_TrueColor&STYLES=&SRS=EPSG:4326&BBOX=-180,-90,180,90&WIDTH=7168&HEIGHT=3584&FORMAT=image/jpeg&TIME=2024-09-18) |
+| `sky/lroc_color_2k.jpg`、`sky/ldem_3_8bit.jpg` | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/)，NASA's Scientific Visualization Studio。使用月球勘测轨道飞行器的 [LROC 颜色图](https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_2k.jpg) 和 [LOLA 地形图](https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/ldem_3_8bit.jpg)。游戏夸大了月球的视直径。 |
 
 按 [NASA 媒体使用指南](https://www.nasa.gov/nasa-brand-center/images-and-media/) 使用公开科学影像。游戏将不同时期的图层合成，单独处理云影、光照和大气散射。画面经艺术处理，不用于观测，相关机构未参与本项目或为其背书。
 

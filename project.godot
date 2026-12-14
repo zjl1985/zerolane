@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="ZEROLANE"
-config/version="0.3.0"
+config/version="0.4.0"
 config/icon="res://art/emblem.svg"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.0196, 0.0431, 0.0627, 1)

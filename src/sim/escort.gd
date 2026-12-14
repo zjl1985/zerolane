@@ -4,6 +4,7 @@ extends RefCounted
 ## +X is port (screen left), +Y is up and +Z is forward. No rendering or Input here.
 enum Phase { LAUNCH, INTERCEPT, CHANNEL, AMBUSH, WARDEN, ARRIVAL, CLEARED, LOST }
 enum Cue { FIRE, HIT, CRUSH, BLAST, WARN, SHIELD, DEFLECT, RECOVER, SCRAPE, HEAT, BARRIER, EXIT }
+const Arsenal = preload("res://src/sim/arsenal.gd")
 const STEP := 1.0 / 60.0
 const END := 89.0
 const BASE_SPEED := 38.0
@@ -39,6 +40,11 @@ class Contact:
 	var flashes := 0.
 	var hp: int
 	var maximum: int
+	var ward := 0
+	var ward_max := 0
+	var recent_hit := 0.
+	var armor_damage := 0
+	var shield_damage := 0
 	var targets_cargo := false
 	var is_warden := false
 	var barrier := false
@@ -79,6 +85,7 @@ class Contact:
 		pos = dest
 		roll = clampf(-velocity.x * .021, -.53, .53) + .091 * cos(age * 2.)
 		flashes = maxf(0., flashes - STEP)
+		recent_hit = maxf(0., recent_hit - STEP)
 
 
 class Pulse:
@@ -89,6 +96,7 @@ class Pulse:
 	var damage: int
 	var ttl: float
 	var heavy := false
+	var kind := 0
 	var start: Vector3
 	var end: Vector3
 	var duration: float
@@ -132,6 +140,9 @@ var convoy := 100
 var shield := 54.
 var max_shield := 54.
 var heat := .0
+var thermal_gain := 1.
+var recharge_rate := 6.2
+var guard_rate := 1.
 var overheated := false
 var shot_delay := 0.
 var guard := 0.
@@ -142,6 +153,8 @@ var agility := 1.
 var cooldown_max := CHARGE
 var contacts: Array[Contact] = []
 var pulses: Array[Pulse] = []
+var arcs: Array[Pulse] = []
+var rack := Arsenal.new()
 var events: Array[Event] = []
 var kills := 0
 var blocked := 0
@@ -327,25 +340,83 @@ func parry() -> void:
 		blocked += 1
 
 
-func fire(target_id: int, point: Vector3) -> void:
-	if shot_delay > 0. or overheated:
+func imminent(shot: Pulse) -> bool:
+	return shot.ttl < 1.05
+
+
+func select_weapon(slot: int) -> bool:
+	return rack.equip(slot)
+
+
+func initialise_rack(ranks: Array, selected: int) -> void:
+	rack.levels = ranks.duplicate()
+	rack.equip(selected)
+
+
+func clear_path(_a: Vector3, _b: Vector3) -> bool:
+	return true
+
+
+func fire(target_id: int, point: Vector3, orientation: Basis = Basis.IDENTITY) -> void:
+	if shot_delay > 0 or overheated:
 		return
-	var pos := player + Vector3(3.41 if fired % 2 == 0 else -3.41, .35, 1.59)
+	var kind := rack.selected
+	var pos := player + orientation * Vector3(3.41 if fired % 2 == 0 else -3.41, .35, 1.59)
 	var dest := point
 	var c := contact(target_id)
+	if c and c.pos.distance_to(player) > rack.reach():
+		c = null
+		target_id = -1
+	var pace := 242. if kind == 0 else 168.
 	if c:
-		# Predict the rendezvous; corrections are limited to a narrow cone after launch.
-		dest = c.pos + c.velocity * minf(.28, pos.distance_to(c.pos) / 237.)
-	var flight := maxf(.01, pos.distance_to(dest) / 242.)
-	pulses.append(Pulse.new(pos, dest, flight, 2, false, target_id))
+		dest = c.pos
+		if kind != Arsenal.Slot.PRISM:
+			dest += c.velocity * minf(.28, pos.distance_to(c.pos) / (pace - 5.))
+	var aim := (dest - pos).normalized()
+	if aim.is_zero_approx():
+		aim = orientation.z
+	var shot := Pulse.new(pos, pos + aim * rack.reach(), rack.reach() / pace, rack.damage(), false, target_id)
+	shot.kind = kind
+	shot.ttl = shot.duration
 	fired += 1
-	shot_delay = .093
-	heat += .0335
+	# Round to physics frames. Heat and recovery are shared across all slots.
+	shot_delay = STEP * (Arsenal.INTERVALS[kind] - .01)
+	heat += Arsenal.VOLUMES[kind] * thermal_gain
 	if heat >= 1.:
 		heat = 1.
 		overheated = true
 		cue(Cue.HEAT)
 	cue(Cue.FIRE, pos)
+	if kind == Arsenal.Slot.PRISM:
+		var victim: Contact
+		var d := rack.reach()
+		for foe in contacts:
+			var closest := Geometry3D.get_closest_point_to_segment(foe.pos, pos, shot.end)
+			if closest.distance_to(foe.pos) > (7.3 if foe.is_warden else 3.47):
+				continue
+			if pos.distance_to(closest) < d:
+				d = pos.distance_to(closest)
+				victim = foe
+		if victim and clear_path(pos, victim.pos):
+			shot.pos = victim.pos
+			shot.end = victim.pos
+			hit(victim, shot)
+		elif not clear_path(pos, shot.end):
+			# Stop the light ribbon at the first obstruction, even on a miss.
+			var a := 0.
+			var b := 1.
+			for i in 9:
+				var centre := (a + b) * .5
+				if clear_path(pos, pos.lerp(shot.end, centre)):
+					a = centre
+				else:
+					b = centre
+			shot.end = pos.lerp(shot.end, a)
+			cue(Cue.SCRAPE, shot.end)
+		shot.ttl = .115
+		arcs.append(shot)
+	else:
+		pulses.append(shot)
 
 
 func opponents() -> void:
@@ -377,22 +448,88 @@ func opponents() -> void:
 
 
 func hit(c: Contact, shot: Pulse) -> void:
-	c.flashes = .106
 	if c.barrier:
 		cue(Cue.DEFLECT, shot.pos)
 		return
 	hits += 1
-	c.hp -= shot.damage
-	cue(Cue.HIT, shot.pos, c.id)
+	var kind := shot.kind
+	damage(c, shot.damage, kind, shot.pos)
+	if kind == Arsenal.Slot.STREAM:
+		return
+	var other: Contact
+	var limit := 34.
+	for foe in contacts.duplicate():
+		if foe == c or foe.barrier:
+			continue
+		var d := c.pos.distance_to(foe.pos)
+		if kind == Arsenal.Slot.NOVA and d <= 22. and clear_path(c.pos, foe.pos):
+			damage(foe, ceili(shot.damage * .5), kind, foe.pos)
+		elif kind == Arsenal.Slot.PRISM and d <= limit and clear_path(c.pos, foe.pos):
+			limit = d
+			other = foe
+	if other:
+		var arc := Pulse.new(c.pos, other.pos, .115, ceili(shot.damage * .5), false, other.id)
+		arc.kind = kind
+		arc.ttl = .115
+		arcs.append(arc)
+		damage(other, arc.damage, kind, other.pos)
+	if kind == Arsenal.Slot.NOVA:
+		cue(Cue.BLAST, shot.pos, 0)
+
+
+func damage(c: Contact, amount: int, kind: int, at: Vector3) -> void:
+	c.flashes = .106
+	# Track actual health lost, excluding overkill. Fold rapid consecutive
+	# hits into one short-lived readout per contact.
+	if c.recent_hit <= .18:
+		c.shield_damage = 0
+		c.armor_damage = 0
+	c.recent_hit = .53
+	if c.ward > 0:
+		var mult := 2 if kind == Arsenal.Slot.PRISM else 1
+		var cost := mini(c.ward, mult * amount)
+		c.ward -= cost
+		c.shield_damage += cost
+		amount -= ceili(float(cost) / mult)
+		cue(Cue.DEFLECT, at)
+	c.armor_damage += mini(c.hp, amount)
+	c.hp = maxi(0, c.hp - amount)
+	cue(Cue.HIT, at, c.id)
 	if c.hp <= 0:
 		cue(Cue.BLAST, c.pos, 3 if c.is_warden else 1)
 		contacts.erase(c)
 		kills += 1
-		convoy = mini(100, convoy + 2)
-		if c.is_warden:
-			for j in range(pulses.size()):
-				if pulses[j].hostile:
-					pulses[j].ttl = 0.
+		destroyed(c)
+
+
+func destroyed(c: Contact) -> void:
+	convoy = mini(100, convoy + 2)
+	if c.is_warden:
+		for shot in pulses:
+			if shot.hostile:
+				shot.ttl = 0.
+
+
+func outgoing(shot: Pulse, prev: Vector3) -> bool:
+	var aim := contact(shot.target)
+	if aim:
+		var dir := (aim.pos - shot.pos).normalized()
+		if dir.dot(shot.velocity.normalized()) > .81:
+			if shot.kind == Arsenal.Slot.STREAM:
+				shot.velocity = shot.velocity.lerp(dir * 242., .36)
+			else:
+				shot.velocity = shot.velocity.lerp(dir * 168., .105)
+	shot.pos += shot.velocity * minf(STEP, maxf(0., shot.ttl + STEP))
+	if not clear_path(prev, shot.pos):
+		cue(Cue.SCRAPE, shot.pos)
+		return true
+	for c in contacts:
+		var closest := Geometry3D.get_closest_point_to_segment(c.pos, prev, shot.pos)
+		if closest.distance_to(c.pos) > (7.3 if c.is_warden else 3.47):
+			continue
+		hit(c, shot)
+		return true
+	return false
 
 
 func projectiles() -> void:
@@ -415,19 +552,8 @@ func projectiles() -> void:
 					impact(shot.target == 1, shot.damage)
 				pulses.remove_at(i)
 			continue
-		var aim := contact(shot.target)
-		if aim and shot.pos.z < aim.pos.z:
-			var dir := (aim.pos - shot.pos).normalized()
-			if dir.dot(shot.velocity.normalized()) > .81:
-				shot.velocity = shot.velocity.lerp(dir * 242., .36)
-		shot.pos += shot.velocity * STEP
-		for c in contacts:
-			var closest := Geometry3D.get_closest_point_to_segment(c.pos, prev, shot.pos)
-			if closest.distance_to(c.pos) > (7.3 if c.is_warden else 3.47):
-				continue
-			hit(c, shot)
+		if outgoing(shot, prev):
 			pulses.remove_at(i)
-			break
 
 
 func step(
@@ -440,16 +566,7 @@ func step(
 	elapsed = ticks * STEP
 	navigate()
 	strafe(stick)
-	guard = maxf(0., guard - STEP)
-	cooldown = maxf(0., cooldown - STEP)
-	shot_delay = maxf(0., shot_delay - STEP)
-	recharge = maxf(0., recharge - STEP)
-	if recharge <= 0.:
-		shield = minf(max_shield, shield + STEP * 6.2)
-	if overheated or not trigger or phase == Phase.ARRIVAL:
-		heat = maxf(0., heat - STEP * (.56 if overheated else .416))
-		if heat <= .06:
-			overheated = false
+	update_systems(trigger)
 	if phase != Phase.ARRIVAL and route_time > 3.:
 		if guard_pressed:
 			parry()
@@ -465,3 +582,20 @@ func step(
 	elif route_time >= END:
 		phase = Phase.CLEARED
 		cue(Cue.EXIT)
+
+
+func update_systems(trigger: bool) -> void:
+	for i in range(arcs.size() - 1, -1, -1):
+		arcs[i].ttl -= STEP
+		if arcs[i].ttl <= 0:
+			arcs.remove_at(i)
+	guard = maxf(0., guard - STEP)
+	cooldown = maxf(0., cooldown - STEP * guard_rate)
+	shot_delay = maxf(0., shot_delay - STEP)
+	recharge = maxf(0., recharge - STEP)
+	if recharge <= 0.:
+		shield = minf(max_shield, shield + STEP * recharge_rate)
+	if overheated or not trigger or phase == Phase.ARRIVAL:
+		heat = maxf(0., heat - STEP * (.56 if overheated else .416))
+		if heat <= .06:
+			overheated = false

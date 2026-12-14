@@ -2,6 +2,7 @@ extends Node3D
 
 const Ship = preload("res://src/view/ship.gd")
 const Ledger = preload("res://src/sim/ledger.gd")
+const Patrol = preload("res://src/sector/patrol.gd")
 const Mission = preload("res://src/mission/mission.gd")
 const Hangar = preload("res://src/ui/hangar.gd")
 const Optics = preload("res://src/ui/optics.gd")
@@ -12,6 +13,8 @@ var backdrop := ShaderMaterial.new()
 var ship := Ship.new()
 var hud := Hangar.new()
 var optics := Optics.new()
+var armory := preload("res://src/ui/armory.gd").new()
+var patrol: Patrol
 var manual := preload("res://src/ui/manual.gd").new()
 var config := [true, true, true]
 var camera := Camera3D.new()
@@ -59,6 +62,10 @@ func _ready() -> void:
 	hud.bay = self
 	hud.book = ledger
 	add_child(hud)
+	add_child(armory)
+	armory.hide()
+	armory.installed.connect(func(): mix.play("supply"))
+	armory.dismissed.connect(close_armory)
 	add_child(manual)
 	manual.dismissed.connect(toggle_guide)
 	add_child(hum)
@@ -185,6 +192,50 @@ func launch() -> void:
 		)
 
 
+func open_armory() -> void:
+	drag = false
+	angular_speed = 0.
+	hud.hide()
+	armory.open(ledger, config, read_only)
+	optics.adjust(0., 0., 0., .56, 1.47)
+	mix.play("switch")
+
+
+func close_armory() -> void:
+	hud.show()
+	hud.queue_redraw()
+	aim()
+	mix.play("switch")
+
+
+func depart() -> void:
+	hud.tab = Page.SECTOR
+	begin_departure()
+	patrol = Patrol.new()
+	add_child(patrol)
+	patrol.hud.muted = muted
+	patrol.hud.low = low
+	patrol.hud.touched = touch_device
+	patrol.start(ledger, config, read_only)
+	patrol.leave.connect(end_patrol)
+	patrol.settings.connect(setting)
+
+
+func end_patrol(restart: bool) -> void:
+	var landed := patrol.run.accepted
+	var value := patrol.run.payout()
+	var delivered := patrol.run.delivered() and landed
+	if delivered:
+		selected = 0
+	return_to_port()
+	if restart:
+		depart()
+	elif delivered:
+		tell("已交货，货款已返还    ·    本次净赚 %d CR" % value)
+	elif landed:
+		tell("已靠泊%s    ·    +%d CR    ·    已存档" % [ledger.PORTS[ledger.port], value])
+
+
 func escort() -> void:
 	if ledger.order >= 0:
 		select(Page.CARGO)
@@ -249,7 +300,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
-	if flight or mission:
+	if flight or mission or patrol:
 		return
 	hud.clock += dt
 	if timed_notice > 0.:
@@ -266,6 +317,10 @@ func _process(dt: float) -> void:
 
 
 func return_to_port() -> void:
+	if patrol:
+		remove_child(patrol)
+		patrol.queue_free()
+		patrol = null
 	if flight:
 		remove_child(flight)
 		flight.queue_free()
@@ -296,7 +351,7 @@ func order_action() -> void:
 	if ledger.order < 0:
 		tell(ledger.load_order(selected, config))
 		if notice == "":
-			tell("装货完成，按 Enter 离港。")
+			tell("装货完成。按 F 自由送货，或按 Enter 走航标航道。")
 	else:
 		tell("已卸货并退回货款。" if ledger.settle(false) else "退款失败，请检查存档。")
 	hud.queue_redraw()
@@ -312,7 +367,7 @@ func shop() -> void:
 	var msg := ledger.change_ship(config)
 	if msg == "":
 		mix.play("supply")
-		select(Page.CONTRACT)
+		select(Page.SECTOR)
 		tell("已换乘%s，飞船已存入机库。" % ledger.Fleet.TITLES[ledger.frame])
 	else:
 		tell(msg)
@@ -333,6 +388,8 @@ func apply_display() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
 	get_viewport().mesh_lod_threshold = 3.5 if low else 1.2
 	get_viewport().scaling_3d_scale = .619 if low else 1.
+	if patrol:
+		patrol.stage.space.quality(low)
 	if mission:
 		mission.stage.space.quality(low)
 	if flight:
@@ -350,6 +407,10 @@ func setting(key: int) -> void:
 		low = not low
 		apply_display()
 		tell("流畅画质" if low else "高画质")
+	if patrol:
+		patrol.hud.low = low
+		patrol.hud.muted = muted
+		patrol.dirty = true
 	if mission:
 		mission.hud.low = low
 		mission.hud.muted = muted
@@ -383,6 +444,8 @@ func order_next() -> void:
 
 func main_action() -> void:
 	match hud.tab:
+		Page.SECTOR:
+			depart()
 		Page.CONTRACT:
 			escort()
 		Page.CARGO:
@@ -413,6 +476,9 @@ func toggle_guide() -> void:
 func click(at: Vector2) -> void:
 	drag = false
 	if hud.visible:
+		if Hangar.ARMORY.has_point(at):
+			open_armory()
+			return
 		if Hangar.ACTION.has_point(at):
 			main_action()
 			return
@@ -435,7 +501,7 @@ func click(at: Vector2) -> void:
 		if Hangar.AUDIO.has_point(at):
 			setting(KEY_M)
 			return
-		for i in 4:
+		for i in Page.size():
 			if hud.section(i).has_point(at):
 				select(i as Page)
 				return
@@ -491,10 +557,16 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		touch_device = true
+	if patrol:
+		patrol.control(event)
+		return
 	if mission:
 		mission.control(event)
 		return
 	var key: int = event.keycode if event is InputEventKey and event.pressed and not event.echo else 0
+	if armory.visible:
+		armory.control(event, key)
+		return
 	if manual.visible:
 		manual.control(event, key)
 		return
@@ -517,6 +589,10 @@ func _input(event: InputEvent) -> void:
 		flight_input(key)
 		return
 	match key:
+		KEY_K:
+			open_armory()
+		KEY_F:
+			depart()
 		KEY_H, KEY_F1:
 			toggle_guide()
 		KEY_SPACE:
@@ -538,7 +614,7 @@ func _input(event: InputEvent) -> void:
 			order_next()
 		KEY_ESCAPE:
 			hud.show()
-			select(Page.CONTRACT)
+			select(Page.SECTOR)
 			aim()
 	if event is InputEventMouseMotion:
 		motion(event.position, event.relative)
@@ -578,6 +654,10 @@ func shutdown() -> void:
 	if flight:
 		flight.sound.stop()
 		flight.mix.silence()
+	if patrol:
+		patrol.enabled = false
+		patrol.ambience.stop()
+		patrol.mix.silence()
 	if mission:
 		mission.enabled = false
 		mission.ambience.stop()

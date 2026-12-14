@@ -9,6 +9,7 @@ const RETRY := Rect2(492, 547, 220, 56)
 const LEAVE := Rect2(728, 547, 220, 56)
 const CONTINUE := Rect2(96, 613, 346, 64)
 const REPLAY := Rect2(458, 613, 195, 64)
+const ARM := Rect2(934, 695, 181, 77)
 const BURST := Rect2(1223, 642, 190, 140)
 const STICK := Vector2(153, 559)
 const HOLD := Vector2(1323, 516)
@@ -180,6 +181,12 @@ func draw_status() -> void:
 		text(59, y, "护盾" if i == 0 else "船体", 14, c)
 		meter(104, y - 10, 155, 6, fraction, c, 10)
 		data(308, y, "%d" % roundi(fraction * 100.), 19, c, 1.)
+	var slot := run.rack.selected
+	var color: Color = Escort.Arsenal.COLORS[slot]
+	plate(934, 695, 181, 77, DEEP, 12., GRID)
+	keycap(948, 709, str(slot + 1), 27., color)
+	title(986, 729, Escort.Arsenal.TITLES[slot] + "    Lv.%d" % run.rack.levels[slot], 17, color)
+	text(949, 757, "点按切换" if touched else "滚轮切换武器", 14, PALE)
 	plate(1127, 668, 274, 108, DEEP, 16., GRID)
 	var ready := run.cooldown <= 0.
 	var tone := CYAN if ready else PALE

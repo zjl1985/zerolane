@@ -34,6 +34,10 @@ class Drone:
 func build(modules: Array, origin: int, frame: int = 0) -> void:
 	add_child(space)
 	space.build(origin)
+	prepare(modules, frame)
+
+
+func prepare(modules: Array, frame: int) -> void:
 	add_child(formation)
 	formation.add_child(cam)
 	cam.far = 2050.
@@ -69,12 +73,14 @@ func create_drone(c: Escort.Contact) -> Drone:
 					actor.eye
 				)
 	else:
+		if c.ward_max > 0:
+			actor.shield = fx.field(Vector3(5.45, 3.27, 4.7), Color("958aff"))
 		Drive.sprite(actor.vessel, Vector3(0, .086, 2.246), 14., 6., actor.eye)
 	targets[c.id] = actor
 	return actor
 
 
-func actors(run: Escort) -> void:
+func actors(run: Escort, roaming: bool = false) -> void:
 	for id in targets.keys():
 		if not run.contact(id):
 			var actor: Drone = targets[id]
@@ -90,15 +96,25 @@ func actors(run: Escort) -> void:
 		model.position = c.pos
 		var dir := (run.player if not c.targets_cargo else run.hauler) - c.pos
 		var face := dir.normalized().lerp(Vector3.FORWARD, .51) + c.velocity * .0045
-		model.basis = Basis.looking_at(face, Vector3.UP, true) * Basis(Vector3.BACK, c.roll)
+		if roaming:
+			face = dir.normalized() if dir.length() < 213. else c.velocity.normalized()
+			if face.is_zero_approx():
+				face = Vector3.FORWARD
+			model.visible = dir.length() < 608.
+		var up := Vector3.UP if absf(face.normalized().y) < .996 else Vector3.RIGHT
+		model.basis = Basis.looking_at(face, up, true) * Basis(Vector3.BACK, c.roll)
 		var charging := 1. - smoothstep(.0, .77, c.cooldown)
 		drone.armor.set_shader_parameter("warning", c.flashes * 7.1)
 		drone.eye.set_shader_parameter("energy", .92 + charging * 2.)
-		if c.is_warden:
+		if drone.shield:
 			drone.shield.position = c.pos
-			drone.shield.visible = c.barrier
-			drone.shield.material_override.set_shader_parameter("energy", .77)
+			drone.shield.visible = model.visible and (c.barrier or c.ward > 0)
+			drone.shield.basis = model.basis.scaled_local(
+				Vector3(17.2, 11.1, 11.4) if c.is_warden else Vector3(5.45, 3.27, 4.7)
+			)
+			drone.shield.material_override.set_shader_parameter("energy", .77 if c.barrier else .53)
 			drone.shield.material_override.set_shader_parameter("flash", c.flashes * 4.)
+		if c.is_warden:
 			var open := -.087 + .146 * sin(c.age * 1.719) + charging * .18
 			drone.cover.rotation.z = open
 			drone.fin.rotation.z = -open

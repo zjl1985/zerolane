@@ -1,6 +1,6 @@
 """Assemble an optional private review page from already-built exports.
 
-Run tests/stills.gd and export Web first. Native packages and MP4 files are
+Run tests/sector_capture.gd with --shots and export Web first. Native packages and MP4 files are
 optional. The web server only exposes the explicit files in this manifest.
 """
 
@@ -18,12 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
 ART = ROOT / "art"
 SITE = BUILD / "site"
-STILLS = ["dock", "market", "escort-0078", "escort-0253", "escort-0665", "escort-0824"]
+STILLS = ["patrol-0174", "workshop", "chart", "patrol-0673", "lunar", "dock"]
 PACKAGES = [
-    ("trailer", "Zerolane-18s.mp4", "实机片段"),
-    ("small", "Zerolane-mobile.mp4", "小体积视频"),
-    ("full", "Zerolane-escort.mp4", "完整通关"),
-    ("zip", "Zerolane-clip.zip", "视频 ZIP"),
+    ("trailer", "Zerolane-sector.mp4", "自由巡航 MP4"),
+    ("small", "Zerolane-sector-mobile.mp4", "小体积视频"),
+    ("full", "Zerolane-escort.mp4", "日蚀线通关"),
+    ("zip", "Zerolane-sector.zip", "视频 ZIP"),
+    ("windows", "Zerolane-Windows.zip", "Windows 试玩版"),
     ("mac", "Zerolane-macOS.zip", "macOS 试玩版"),
     ("linux", "Zerolane-linux.zip", "Linux 试玩版"),
 ]
@@ -100,9 +101,13 @@ def bundle():
         info[key] = item
         info["links"].append(item)
     if "trailer" in info:
-        lines.append("自动飞行员操作实机，固定 30 帧录制。18 秒短片截自同一局完整护航。")
+        lines.append("自由巡航为连续 18 秒实机画面，使用已改装的夜隼号。测试飞行员控制，固定 30 帧录制。")
     else:
         lines.append("点击截图可放大，横屏可使用触控飞行。")
+    if "full" in info:
+        lines.append("日蚀线通关录像来自 0.3.0。")
+    if "windows" in info:
+        lines.append("Windows 包为 x86-64 版，未经签名和 Windows 实机验证。")
     if "mac" in info:
         lines.append("Mac 包支持 Intel 与 Apple 芯片，使用临时签名，未经 Apple 公证或 Mac 实机验证。")
     info["note"] = " ".join(lines)
@@ -129,12 +134,15 @@ def serve(host, port):
     aliases = {
         "": "index.html",
         "play/": "play/index.html",
-        "poster.jpg": "escort-0078.jpg",
-        "download.mp4": "Zerolane-18s.mp4",
-        "small.mp4": "Zerolane-mobile.mp4",
-        "flight.zip": "Zerolane-clip.zip",
-        "zerolane.mp4": "Zerolane-18s.mp4",
-        "mobile.mp4": "Zerolane-mobile.mp4",
+        "poster.jpg": "patrol-0174.jpg",
+        "Zerolane-18s.mp4": "Zerolane-sector.mp4",
+        "Zerolane-mobile.mp4": "Zerolane-sector-mobile.mp4",
+        "Zerolane-clip.zip": "Zerolane-sector.zip",
+        "download.mp4": "Zerolane-sector.mp4",
+        "small.mp4": "Zerolane-sector-mobile.mp4",
+        "flight.zip": "Zerolane-sector.zip",
+        "zerolane.mp4": "Zerolane-sector.mp4",
+        "mobile.mp4": "Zerolane-sector-mobile.mp4",
     }
 
     async def read(request):
@@ -142,7 +150,8 @@ def serve(host, port):
         if route == "play":
             raise web.HTTPFound(location="/play/")
         attachment = route.startswith("download/") or route in {"download.mp4", "small.mp4", "flight.zip"}
-        filename = aliases.get(route, route.removeprefix("download/"))
+        target = route.removeprefix("download/")
+        filename = aliases.get(target, target)
         if filename not in allowed or (attachment and filename not in downloads):
             raise web.HTTPNotFound()
         path = SITE / filename

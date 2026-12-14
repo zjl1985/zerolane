@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080e14">
-<title>日蚀线 · 零号航线</title>
+<title>近地星域 · 零号航线</title>
 <link rel="icon" href="emblem.svg" type="image/svg+xml">
 <style>
 @font-face{font-family:Flight;src:url("barlow.ttf") format("truetype");font-display:swap}
@@ -112,15 +112,15 @@ footer div{display:flex;align-items:center;gap:18px}
 <body>
 <header>
  <div class="brand"><img src="emblem.svg" alt=""><b>ZEROLANE</b><span>零号航线</span></div>
- <div class="version">FLIGHT BUILD　0.3.0</div>
+ <div class="version">FLIGHT BUILD　0.4.0</div>
 </header>
 <main>
  <div class="layout">
  <section class="left" aria-label="游戏实录与截图">
   <div class="viewer">
-   <img id="still" src="escort-0078.jpg" alt="雨燕号在地球上空拦截来袭无人机">
+   <img id="still" src="patrol-0174.jpg" alt="夜隼号飞过地球上空，在中继站追击游猎机">
    <video id="screen" preload="none" playsinline controls hidden></video>
-   <button class="open" id="play" hidden>播放实机片段</button>
+   <button class="open" id="play" hidden>自由巡航实录</button>
   </div>
   <div class="gallery" id="gallery"></div>
   <div id="links" aria-label="下载"></div>
@@ -132,31 +132,34 @@ footer div{display:flex;align-items:center;gap:18px}
   </div>
  </section>
  <aside class="rail">
-  <div class="tag">01　 /　 ECLIPSE LINE</div>
-  <h1>日蚀线</h1>
-  <p>穿过近地轨道碎石带，突破无人机封锁，护送货船鹗号抵达远岬站。</p>
+  <div class="tag">03　 /　 OPEN SECTOR</div>
+  <h1>近地星域</h1>
+  <p>在星图空白处点选航点，自己决定怎么飞。接一单货运，绕去白沙打捞，或换上新武器挑战守望者。</p>
   <a class="cta" href="play/index.html">开始试玩<i></i></a>
   <div class="modes"><span>首次加载约 <b id="volume">40 MB</b></span><a href="play/index.html?lite=1">流畅模式 ↗</a></div>
   <div id="movies" hidden>
-    <button class="movie" data-movie="trailer">播放实机片段<time>00:18</time></button>
-    <button class="movie" data-movie="full">完整通关录像<time>01:33</time></button>
+    <button class="movie" data-movie="trailer">自由巡航实录<time>00:18</time></button>
+    <button class="movie" data-movie="full">日蚀线通关<time>01:33</time></button>
   </div>
   <div class="ctrl">
-   <b>开始护航</b><span>E</span><b>侧移与升降</b><span>W A S D</span><b>瞄准射击</b><span>按住左键</span>
-   <b>辅助锁定射击</b><span>空格</span><b>保护编队</b><span>E / 右键</span><b>飞行手册</b><span>船坞内按 H</span>
+   <b>出港 / 靠泊</b><span>F</span><b>武器工坊</b><span>船坞内按 K</span>
+   <b>星图 / 领航</b><span>C / G</span><b>转向</b><span>鼠标或方向键</span>
+   <b>调速 / 侧移</b><span>W S / A D</span><b>加力 / 刹车</b><span>Shift / Q</span>
+   <b>追击 / 手动开火</b><span>空格 / 左键</span><b>武器切换</b><span>1 / 2 / 3</span>
+   <b>防护 / 配电</b><span>E / R</span><b>飞行手册</b><span>船坞内按 H</span>
   </div>
  </aside>
  </div>
 </main>
 <footer>
  <span>Godot 4.7.2　·　浏览器存档保存在本机，手机建议横屏。</span>
- <div><a href="credits.txt">素材与许可</a><a href="https://github.com/zjl1985/zerolane/tree/prototype/shipyard" target="_blank" rel="noopener">GitHub ↗</a></div>
+ <div><a href="credits.txt">素材与许可</a><a href="https://github.com/zjl1985/zerolane/tree/main" target="_blank" rel="noopener">GitHub ↗</a></div>
 </footer>
 <dialog id="image"><img id="zoom" alt=""><button aria-label="关闭">×</button></dialog>
 <script>
 const info=/*BUILD_META*/{};
 const $=id=>document.getElementById(id);
-const list=[['escort-0078','拦截'],['dock','船坞'],['market','夜隼号'],['escort-0253','碎石带'],['escort-0665','守望者'],['escort-0824','进港']];
+const list=[['patrol-0174','中继站'],['workshop','武器工坊'],['chart','星图'],['patrol-0673','裂谷'],['lunar','远岬站'],['dock','船坞']];
 const photos=$('gallery'), player=$('screen'), still=$('still');
 const thumbs=[];
 function select(index){
@@ -173,7 +176,7 @@ function movie(key){
  if(!file) return;
  $('play').hidden=still.hidden=true;
  player.hidden=false;
- player.poster='escort-0078.jpg';
+ player.poster='patrol-0174.jpg';
  player.src=file.src;
  player.play().catch(()=>{if(player.error) $('fine').textContent='当前浏览器无法播放，可下载下方 MP4 或视频 ZIP。'});
  thumbs.forEach(el=>el.setAttribute('aria-pressed','false'));

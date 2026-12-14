@@ -1,4 +1,4 @@
-"""Encode the uncut Godot checkride plus 18 seconds of excerpts, at game speed.
+"""Encode a continuous free-flight clip or a full escort and 18 seconds of excerpts.
 
 Input is the default 30 fps, 1440 x 810 Movie Maker AVI. Only footage and sound
 from that file are used. No interpolation, titles, different score, or new HUD.
@@ -27,15 +27,15 @@ COLOR = "in_color_matrix=bt601:out_color_matrix=bt709:in_range=full:out_range=tv
 FORMAT = "format=yuv420p"
 
 
-def probe(movie):
+def probe(movie, minimum_frames=SHOTS[-1][1]):
     args = ["ffprobe", "-v", "error", "-show_streams", "-of", "json", movie]
     streams = json.loads(subprocess.check_output(args))["streams"]
     video = next(s for s in streams if s["codec_type"] == "video")
     audio = next(s for s in streams if s["codec_type"] == "audio")
     if (video["codec_name"], video["r_frame_rate"], audio["sample_rate"]) != ("mjpeg", "30/1", "48000"):
         raise ValueError("Expected Godot Movie Maker AVI at 30 FPS and 48 kHz")
-    if int(video.get("nb_frames", 0)) < SHOTS[-1][1]:
-        raise ValueError("Record the entire checkride before making excerpts.")
+    if int(video.get("nb_frames", 0)) < minimum_frames:
+        raise ValueError("Recording is shorter than the requested duration.")
     return float(video["duration"])
 
 
@@ -104,10 +104,34 @@ def encode(source, name, filters, video, sound):
     return dest
 
 
+def sector_clip(source):
+    """Encode one uninterrupted 18 s pass, excluding only shutdown frames."""
+    probe(source, 18 * FPS)
+    for width, label, crf, cap, buffer, audio in [
+        (1440, "sector", "17", "9900k", "13200k", "160k"),
+        (960, "sector-mobile", "23", "1650k", "2450k", "112k"),
+    ]:
+        dest = encode(
+            source,
+            label,
+            ["-t", "18", "-vf", f"scale={width}:-2:{COLOR},{FORMAT}", "-af", "afade=t=out:st=17.6:d=0.4"],
+            ["-crf", crf, "-maxrate", cap, "-bufsize", buffer],
+            audio,
+        )
+        if width == 960:
+            with zipfile.ZipFile(BUILD / "Zerolane-sector.zip", "w") as archive:
+                archive.write(dest, arcname=dest.name)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("avi", nargs="?", type=Path, default=BUILD / "escort.avi")
-    source = parser.parse_args().avi
+    parser.add_argument("avi", nargs="?", type=Path)
+    parser.add_argument("--sector", action="store_true", help="encode the continuous sector demo")
+    args = parser.parse_args()
+    if args.sector:
+        sector_clip(args.avi or BUILD / "sector.avi")
+        raise SystemExit(0)
+    source = args.avi or BUILD / "escort.avi"
     duration = probe(source)
     BUILD.mkdir(exist_ok=True)
     encode(

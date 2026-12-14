@@ -27,6 +27,7 @@ class Fragment:
 
 var flashes: Array[Burst] = []
 var shards: Array[Fragment] = []
+var trails := MeshInstance3D.new()
 var tracks := ImmediateMesh.new()
 var rng := RandomNumberGenerator.new()
 var blue: MeshInstance3D
@@ -44,7 +45,6 @@ var hit_pos := Vector3.ZERO
 
 func _init() -> void:
 	rng.seed = 3145
-	var trails := MeshInstance3D.new()
 	var shader := ShaderMaterial.new()
 	shader.shader = preload("res://src/mission/ribbon.gdshader")
 	trails.mesh = tracks
@@ -112,7 +112,8 @@ func react(run: Escort) -> void:
 		var p := e.position
 		match e.kind:
 			Escort.Cue.FIRE:
-				burst(p, 4.1 if e.value == 0 else 8., .115, e.value == 0)
+				var plasma := e.value == 0 and run.rack.selected == Escort.Arsenal.Slot.NOVA
+				burst(p, 4.1 if e.value == 0 and not plasma else 8., .115, e.value == 0 and not plasma)
 			Escort.Cue.HIT:
 				hit_time = .146
 				hit_pos = p
@@ -127,6 +128,10 @@ func react(run: Escort) -> void:
 				spray(p, FIRE, 28, 23., .49)
 				burst(p + Vector3.UP, 13., .361, e.value > 0 and run.shield > 0.)
 			Escort.Cue.BLAST:
+				if e.value == 0:
+					burst(p, 18., .39)
+					spray(p, Color("ffbe57"), 18, 43., .52)
+					continue
 				var large := e.value > 1
 				screen_shake = maxf(screen_shake, .39 if large else .119)
 				var radius := 57. if large else 29.
@@ -207,14 +212,21 @@ func line(a: Vector3, b: Vector3, width: float, color: Color) -> void:
 	tracks.surface_add_vertex(b - side)
 
 
-func draw_lines(run: Escort, eye: Vector3) -> void:
+func draw_lines(run: Escort, eye: Vector3, heading: Basis = Basis.IDENTITY, roaming: bool = false) -> void:
+	if roaming:
+		trails.custom_aabb = AABB(eye - Vector3.ONE * 500, Vector3.ONE * 1000)
 	camera_pos = eye
 	tracks.clear_surfaces()
 	tracks.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for shot in run.pulses:
-		var color := FIRE if shot.hostile else ION
+		var color: Color = FIRE if shot.hostile else Escort.Arsenal.COLORS[shot.kind]
 		var width := (1.87 if shot.heavy else 1.21) if shot.hostile else .548
 		var length0 := 8. if shot.hostile else 12.
+		if shot.kind == Escort.Arsenal.Slot.NOVA:
+			width = 1.95
+			length0 = 18.
+			for side in [heading.x, heading.y]:
+				line(shot.pos + side * 2.6, shot.pos - side * 2.6, 2.7, color)
 		line(
 			shot.pos,
 			shot.pos - shot.velocity.normalized() * minf(length0, shot.pos.distance_to(shot.start)),
@@ -222,7 +234,13 @@ func draw_lines(run: Escort, eye: Vector3) -> void:
 			color
 		)
 		if shot.hostile:
-			line(shot.pos + Vector3.RIGHT * 1.3, shot.pos - Vector3.RIGHT * 1.3, width, color)
+			line(shot.pos + heading.x * 1.3, shot.pos - heading.x * 1.3, width, color)
+	for beam in run.arcs:
+		var tint: Color = Escort.Arsenal.COLORS[beam.kind]
+		tint.a = smoothstep(.0, .061, beam.ttl)
+		line(beam.start, beam.end, .74, tint)
+		tint.a *= .38
+		line(beam.start, beam.end, 2.81, tint)
 	for bit in shards:
 		var color := bit.shade
 		color.a = minf(1., bit.life / bit.duration * 1.68)
@@ -231,5 +249,7 @@ func draw_lines(run: Escort, eye: Vector3) -> void:
 		var p := strays[i]
 		p.z = fposmod(p.z - run.distance, 99.) - 19.
 		var length0 := .216 + .74 * run.speed / Escort.BASE_SPEED
-		line(p, p + Vector3.BACK * length0, .044, Color(.71, .859, 1., .56))
+		if roaming:
+			p = run.player + heading * p
+		line(p, p + heading.z * length0, .044, Color(.71, .859, 1., .56))
 	tracks.surface_end()

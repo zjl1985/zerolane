@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Arsenal = preload("res://src/sim/arsenal.gd")
+const Sector = preload("res://src/sim/sector.gd")
 const PORTS := ["晨星港", "远岬站"]
 const GOODS := [["净水滤芯", "温控组件", "温室设备"], ["钛合金", "陶瓷基板", "稀土矿砂"]]
 const LOADS := [6, 16, 30]
@@ -14,6 +16,11 @@ var best := 0
 var frame := 0
 var purchased := false
 var equipment := [true, true, true]
+var ranks := Arsenal.START.duplicate()
+var weapon := 0
+var patrols := 0
+var takedowns := 0
+var best_sector := 0
 var path := "user://career-v1.json"
 
 
@@ -87,7 +94,12 @@ func save() -> bool:
 				"escorts": escorts,
 				"best": best,
 				"frame": frame,
-				"purchased": purchased
+				"purchased": purchased,
+				"weapon": weapon,
+				"ranks": ranks,
+				"patrols": patrols,
+				"takedowns": takedowns,
+				"best_sector": best_sector
 			}
 		)
 	)
@@ -111,10 +123,23 @@ func restore() -> bool:
 	var state = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not state is Dictionary or state.get("version") != 1:
 		return false
-	for key in ["drive", "escorts", "best", "frame"]:
+	for key in ["drive", "escorts", "best", "frame", "weapon", "patrols", "takedowns", "best_sector"]:
 		if not state.has(key):
 			state[key] = 0
-	for k in ["port", "credits", "order", "trips", "drive", "escorts", "best", "frame"]:
+	for k in [
+		"port",
+		"credits",
+		"order",
+		"trips",
+		"drive",
+		"escorts",
+		"best",
+		"frame",
+		"weapon",
+		"patrols",
+		"takedowns",
+		"best_sector"
+	]:
 		if typeof(state.get(k)) not in [TYPE_FLOAT, TYPE_INT] or state[k] != floor(state[k]):
 			return false
 	if (
@@ -140,6 +165,19 @@ func restore() -> bool:
 		return false
 	if state.frame == 1 and not state.get("purchased", false):
 		return false
+	var levels = state.get("ranks", Arsenal.START)
+	if (
+		not Arsenal.valid(levels, int(state.weapon))
+		or minf(state.patrols, minf(state.takedowns, state.best_sector)) < 0
+	):
+		return false
+	ranks = levels.duplicate()
+	for i in ranks.size():
+		ranks[i] = int(ranks[i])
+	weapon = int(state.weapon)
+	patrols = int(state.patrols)
+	takedowns = int(state.takedowns)
+	best_sector = int(state.best_sector)
 	purchased = state.get("purchased", false)
 	frame = int(state.frame)
 	escorts = int(state.escorts)
@@ -184,7 +222,7 @@ const Escort = preload("res://src/sim/escort.gd")
 # flight record, so a failed save can be retried without crediting it twice.
 func deliver(convoy: Escort, modules: Array) -> bool:
 	var payment := convoy.payout()
-	if payment <= 0 or convoy.accepted or order >= 0:
+	if convoy is Sector or payment <= 0 or convoy.accepted or order >= 0:
 		return false
 	var old_best := best
 	var old_modules := equipment
@@ -226,3 +264,93 @@ func change_ship(modules: Array) -> String:
 	credits += charge
 	frame = 1 - frame
 	return "存档失败，未更换飞船"
+
+
+# Buying also equips the newly unlocked slot. Upgrading another slot leaves
+# the current selection untouched. A failed write never changes the loadout.
+func fit(slot: int, upgrade_rank: bool, modules: Array) -> String:
+	if order >= 0:
+		return "请先完成当前运单"
+	if slot < 0 or slot >= ranks.size():
+		return "武器不存在"
+	var rank: int = ranks[slot]
+	if upgrade_rank and rank == 0:
+		return "请先解锁武器"
+	if upgrade_rank and rank >= Arsenal.MAX_RANK:
+		return "已达到最高等级"
+	var advance := upgrade_rank or rank == 0
+	var cost: int = Arsenal.FEES[slot][rank] if advance else 0
+	if cost > 0 and credits - cost < price(0):
+		return "余额不足，需保留 %d CR 作为下一单货款" % price(0)
+	var old_modules := equipment
+	var previous := weapon
+	equipment = modules.duplicate()
+	credits -= cost
+	if advance:
+		ranks[slot] += 1
+	if not upgrade_rank:
+		weapon = slot
+	if save():
+		return ""
+	credits += cost
+	weapon = previous
+	ranks[slot] = rank
+	equipment = old_modules
+	return "存档失败，未更改武器"
+
+
+func manifest(run: Sector) -> void:
+	if order < 0:
+		return
+	run.order = order
+	run.cargo_name = "%s    %d t" % [GOODS[port][order], quantity()]
+	run.deposit = price(order)
+	run.margin = profit(order)
+	run.location = (1 - port) as Sector.NodeId
+	run.show_message("送往%s    /    可自由改道，抵达后靠泊交货" % PORTS[1 - port], 4.)
+
+
+# Freight is prepaid. Present net profit to the player, but return the original
+# deposit too. The port, manifest, bounty and loot are a single save transaction.
+func dock_sector(run: Sector, modules: Array) -> bool:
+	if (
+		run.phase != Escort.Phase.CLEARED
+		or run.accepted
+		or run.order != order
+		or run.start_port != port
+		or run.landed not in [0, 1]
+	):
+		return false
+	if (
+		order >= 0
+		and (
+			run.deposit != price(order) or run.margin != profit(order) or (quantity() > 8 and not modules[2])
+		)
+	):
+		return false
+	var value := run.payout()
+	var payment := value + (run.deposit if run.delivered() else 0)
+	var previous := equipment
+	var record := best_sector
+	equipment = modules.duplicate()
+	credits += payment
+	patrols += 1
+	takedowns += run.kills
+	best_sector = maxi(best_sector, value)
+	port = run.landed
+	if run.delivered():
+		order = -1
+		trips += 1
+	if save():
+		run.accepted = true
+		return true
+	if run.delivered():
+		order = run.order
+		trips -= 1
+	port = run.start_port
+	best_sector = record
+	takedowns -= run.kills
+	patrols -= 1
+	credits -= payment
+	equipment = previous
+	return false

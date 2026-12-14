@@ -4,6 +4,8 @@ render_mode unshaded, cull_disabled, fog_disabled, depth_draw_opaque;
 uniform sampler2D continents : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D cirrus : filter_linear_mipmap, repeat_enable;
 uniform sampler2D cities : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D lunar_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D lunar_relief : filter_linear_mipmap, repeat_enable;
 uniform vec3 sunlight = vec3(-0.84, 0.55, 0.24);
 uniform vec3 earth_axis = vec3(0.74,-1.22,0.62);
 uniform float horizon = .523;
@@ -56,8 +58,7 @@ vec3 stars(vec2 uv,float scale,float density){
 		*step(1.-density,value)*(disc+glow)*(.22+.78*power);
 }
 
-vec3 canopy(vec3 r){
-	vec2 p = vec2(atan(r.x,r.z), asin(clamp(r.y,-1.,1.)));
+vec3 star_chart(vec2 p){
 	if(economy){
 		float veil=dust(p*4.3)*exp(-5.*abs(p.y+.34*p.x-.066));
 		return vec3(.008,.017,.028)+veil*vec3(.112,.074,.046)+stars(p,109.,.022)*1.36;
@@ -71,6 +72,89 @@ vec3 canopy(vec3 r){
 	base += stars(p,120.,.012+band*.021)+stars(p,276.,.008+band*.009)*.63;
 	base += stars(p,38.,.02)*1.42;
 	return base;
+}
+
+// A second chart faces away from Earth. Cross-fade at the meridian
+// and rotate the chart at the poles so a full loop has no pinched star seam.
+vec3 canopy(vec3 r){
+	vec2 p = vec2(atan(r.x,r.z), asin(clamp(r.y,-1.,1.)));
+	vec3 col=vec3(0.);
+	if (r.z>-.24) col=star_chart(p);
+	if (r.z<-.08) {
+		vec2 q=vec2(atan(-r.x,-r.z)+.427,p.y-.133);
+		col=mix(col,star_chart(q),smoothstep(.08,.24,-r.z));
+	}
+	if (abs(r.y)>.83) {
+		col=mix(col,star_chart(r.xz+sign(r.y)*1.78),smoothstep(.83,.974,abs(r.y)));
+	}
+	return col;
+}
+
+vec3 moon(vec3 ray,vec3 axis,float h,float radius){
+	float depth=sqrt(max(0.,h*h-1.+radius*radius));
+	vec3 n=normalize(ray*(h-depth)-axis);
+	vec2 uv=vec2(atan(n.x,n.z)/TAU+.5,.5-asin(clamp(n.y,-1.,1.))/PI);
+	float lod=clamp(-log2(max(.01,-dot(n,ray)))-1.2,0.,3.);
+	vec3 base=textureLod(lunar_albedo,uv,lod).rgb;
+	vec3 normal=n;
+	if(!economy){
+		vec2 dx=vec2(1./1024.,0.);
+		vec2 dy=vec2(0.,1./512.);
+		float east=textureLod(lunar_relief,uv+dx,lod).r-textureLod(lunar_relief,uv-dx,lod).r;
+		float south=textureLod(lunar_relief,uv+dy,lod).r-textureLod(lunar_relief,uv-dy,lod).r;
+		vec3 t=normalize(cross(vec3(0.,1.,0.),n));
+		normal=normalize(n-1.76*(t*east+cross(t,n)*south));
+	}
+	float phase=dot(normal,normalize(sunlight));
+	float direct=pow(max(0.,phase),.73);
+	float earthshine=.053+.12*max(0.,dot(normal,normalize(earth_axis)));
+	vec3 bounce=vec3(.31,.52,.88)*earthshine;
+	return (base*.96+.012)*(bounce+vec3(1.13,1.04,.94)*direct)+vec3(.011,.018,.031);
+}
+
+// Dust and gas extending toward the Rift. Project into a local tangent chart
+// so the filaments stay fixed in the sky through pitch, yaw and barrel rolls.
+vec3 rift(vec3 ray){
+	vec3 axis=normalize(vec3(-.90,.017,1.));
+	float facing=dot(axis,ray);
+	if (facing<.43) return vec3(0.);
+	vec3 tangent=normalize(cross(vec3(0.,1.,0.),axis));
+	vec2 uv=vec2(dot(ray,tangent),dot(ray,cross(axis,tangent)))/facing;
+	vec2 p=mat2(vec2(.917,-.397),vec2(.397,.917))*uv;
+	float falloff=smoothstep(.43,.86,facing);
+	float fog=strata(p*3.76+vec2(12.7,5.3));
+	float lane=p.y+.049+(fog-.51)*.61;
+	float width=.142+smoothstep(-.18,.7,p.x)*.175;
+	float near_band=exp(-abs(lane)/width)*falloff;
+	vec3 tone=mix(vec3(.17,.426,.643),vec3(.7,.375,.243),smoothstep(-.3,.3,p.x+fog*.45));
+	if(economy)return near_band*tone*fog*.51;
+	float detail=strata(p*13.2-fog*2.36);
+	float ridge=strata(p*41.95+vec2(detail*1.31,fog*.36));
+	float drift=lane+detail*.167-.071;
+	float cloud=pow(clamp(fog*.72+detail*.7+ridge*.46-.348,0.,1.),2.4);
+	float dust_lane=smoothstep(.011,.16,abs(drift-.019)+.14*(ridge-.53));
+	float haze=near_band*(.16+1.12*cloud)*(.19+.81*dust_lane);
+	vec3 core=vec3(.74,.852,1.)*exp(-abs(drift+.039)*18.)*pow(detail,.75)*.27;
+	vec3 streak=vec3(.992,.731,.427)*smoothstep(.57,.96,ridge)*.28;
+	return tone*haze+near_band*dust_lane*(core+streak+stars(uv,198.,.061));
+}
+
+vec3 sky_lights(vec3 ray){
+	vec3 axis=normalize(vec3(.317,.028,-1.));
+	float h=dot(ray,axis);
+	float radius=.142;
+	float cutoff=sqrt(1.-radius*radius);
+	vec3 col=canopy(ray)+rift(ray)*.82;
+	if(h>cutoff-.00015){
+		col=mix(col,moon(ray,axis,h,radius),smoothstep(-.00015,.00015,h-cutoff));
+	}
+	vec3 source=normalize(sunlight);
+	float dist=length(ray-source);
+	vec3 tint=vec3(1.,.789,.536);
+	float disc=1.-smoothstep(.009,.0107,dist);
+	float glow=.54*exp(-dist*18.)+1.1*exp(-dist*69.)+.084*exp(-dist*2.93);
+	float spike=exp(-abs(dot(ray,normalize(cross(source,vec3(0.,0.,1.)))))*420.)*exp(-dist*8.76);
+	return col+vec3(disc)+tint*(glow+.31*spike);
 }
 
 vec2 geodetic(vec3 v){
@@ -123,7 +207,7 @@ void fragment(){
 	if(d>0.){
 		col = globe(ray,center,h,horizon);
 	}else{
-		col = canopy(ray);
+		col = sky_lights(ray);
 		float bright = smoothstep(-.28,.48,dot(-center+ray*h,normalize(sunlight)));
 		col += (.25+.75*bright)*(vec3(.43,.73,1.)*exp(d*300.)+vec3(.054,.15,.32)*exp(d*36.));
 	}

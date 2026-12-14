@@ -40,6 +40,7 @@ func start(book: Ledger, modules: Array, locked: bool, autoplay: bool = false) -
 	config = modules.duplicate()
 	read_only = locked
 	run = Escort.new(config, ledger.drive_level, ledger.frame)
+	run.initialise_rack(ledger.ranks, ledger.weapon)
 	hud.pilot_name = ledger.Fleet.CALLSIGNS[ledger.frame]
 	hud.stage = stage
 	hud.run = run
@@ -206,6 +207,21 @@ func control(event: InputEvent) -> void:
 		return
 	if key in [KEY_P, KEY_ESCAPE] or Display.PAUSE.has_point(press):
 		pause_mission(true)
+		return
+	var scroll := 0
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			scroll = 1
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			scroll = -1
+	if key in [KEY_1, KEY_2, KEY_3] or scroll != 0 or Display.ARM.has_point(press):
+		var prev := run.rack.selected
+		if key != 0:
+			run.select_weapon(key - KEY_1)
+		else:
+			run.rack.cycle(scroll if scroll else 1)
+		if prev != run.rack.selected:
+			mix.play("switch")
 		return
 	if key == KEY_TAB:
 		cycle()

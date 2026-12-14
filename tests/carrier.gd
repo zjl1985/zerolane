@@ -72,6 +72,8 @@ func run() -> void:
 	press(KEY_TAB)
 	assert(bay.manual.page == 1)
 	press(KEY_RIGHT)
+	assert(bay.manual.page == 2 and not bay.manual.licenses.visible)
+	press(KEY_RIGHT)
 	assert(bay.manual.licenses.visible and "Godot" in bay.manual.licenses.text)
 	press(KEY_ESCAPE)
 	assert(not bay.manual.visible and bay.hud.visible)
@@ -80,6 +82,7 @@ func run() -> void:
 	press(KEY_B)
 	assert(bay.ledger.credits == 2400 and not bay.ledger.purchased)
 	press(KEY_ESCAPE)
+	point(bay.hud.section(bay.Page.CONTRACT).get_center())
 	point(Vector2(837, 711))
 	var job := bay.mission
 	job.set_physics_process(false)

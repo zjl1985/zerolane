@@ -7,7 +7,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = os.environ.get("GODOT", "godot")
-TESTS = ["run", "dock", "flight", "trade", "freight", "launch", "escort", "carrier"]
+TESTS = [
+    "run",
+    "dock",
+    "flight",
+    "trade",
+    "freight",
+    "launch",
+    "escort",
+    "carrier",
+    "arsenal",
+    "sector",
+    "routes",
+    "patrol",
+]
 
 
 def run(*args):

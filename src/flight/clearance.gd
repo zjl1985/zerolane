@@ -6,6 +6,8 @@ const BAY_MIN := Vector3(-16.8, -5.6, -34.)
 const BAY_MAX := Vector3(16.8, 17.9, 34.)
 var walls: Array[AABB] = []
 var rings: Array[Vector4] = []
+var relays: Array[Transform3D] = []
+var wrecks: Array[Transform3D] = []
 var habitats: Array[Transform3D] = []
 var slips: Array[Vector4] = []
 
@@ -32,25 +34,47 @@ func beacon(origin: Vector3, radius: float) -> void:
 	rings.append(Vector4(origin.x, origin.y, origin.z, radius))
 
 
-func blocks(p: Vector3) -> bool:
+# Inflate the same volumes for route planning. Physical collisions and camera
+# checks use the original clearance at zero padding.
+func blocks(p: Vector3, padding: float = 0.) -> bool:
 	for wall in walls:
 		if wall.has_point(p):
 			return true
 	for ring in rings:
-		if absf(p.z - ring.z) > 4.5:
+		if absf(p.z - ring.z) > 4.5 + padding:
 			continue
 		var d := Vector2(p.x - ring.x, p.y - ring.y).length()
-		if absf(d - ring.w) <= 4.:
+		if absf(d - ring.w) <= 4. + padding:
+			return true
+	for pose in relays:
+		var local := pose * p
+		if absf(local.z) > 12. + padding:
+			continue
+		if absf(local.x) < 10.4 + padding and absf(local.y) < 10.4 + padding:
+			return true
+		if (
+			absf(local.z - 5.3) < 2.8 + padding
+			and absf(local.x) < 35.6 + padding
+			and absf(local.y) < 10.5 + padding
+		):
+			return true
+	for pose in wrecks:
+		var local := pose * p
+		if absf(local.z) < 15. + padding and absf(local.y) < 8. + padding and absf(local.x) < 9. + padding:
 			return true
 	for inverse in habitats:
 		var q := inverse * p
 		var z := absf(q.z)
-		if z > 81.:
+		if z > 81. + padding:
 			continue
 		var r := Vector2(q.x, q.y).length()
-		if r < 14. or (r < 23. and z < 44.) or (r < 27. and z < 22.):
+		if (
+			r < 14. + padding
+			or (r < 23. + padding and z < 44. + padding)
+			or (r < 27. + padding and z < 22. + padding)
+		):
 			return true
-		if z < 15. and r > 75. and r < 100.:
+		if z < 15. + padding and r > 75. - padding and r < 100. + padding:
 			return true
 	return false
 
